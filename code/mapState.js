@@ -484,6 +484,7 @@ Mario.MapState.prototype.Update = function(delta) {
 
     if (this.MoveTime > 0) {
         this.MoveTime--;
+        if (this.MoveTime === 0 && Mario.SaveGame) Mario.SaveGame();
     } else {
         this.XMarioA = 0;
         this.YMarioA = 0;
@@ -643,6 +644,7 @@ Mario.MapState.prototype.LevelWon = function() {
         this.Data[x][y] = -10;
     }
     this.RenderStatic();
+    if (Mario.SaveGame) Mario.SaveGame();
 };
 
 Mario.MapState.prototype.GetX = function() {
