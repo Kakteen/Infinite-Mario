@@ -31,7 +31,7 @@ Mario.TitleState.prototype.Enter = function() {
     this.logo.X = 0, this.logo.Y = 0;
 
     this.font = Mario.SpriteCuts.CreateRedFont();
-    this.font.Strings[0] = { String: "Press S to Start", X: 96, Y: 120 };
+    this.font.Strings[0] = { String: "Press A to Start", X: 96, Y: 120 };
 
     this.logoY = 20;
 
@@ -63,7 +63,7 @@ Mario.TitleState.prototype.Update = function(delta) {
     this.bounce += delta * 2;
     this.logoY = 20 + Math.sin(this.bounce) * 10;
 
-    this.camera.X += delta * 25;
+    // Keep the title background stationary so it cannot scroll past its generated edges.
 
     this.drawManager.Update(delta);
 };
@@ -74,11 +74,11 @@ Mario.TitleState.prototype.Draw = function(context) {
     context.drawImage(Enjine.Resources.Images["title"], 0, 120);
     context.drawImage(Enjine.Resources.Images["logo"], 0, this.logoY);
 
-    this.font.Draw(context, this.Camera);
+    this.font.Draw(context, this.camera);
 };
 
 Mario.TitleState.prototype.CheckForChange = function(context) {
-    if (Enjine.KeyboardInput.IsKeyDown(Enjine.Keys.S)) {
+    if (Enjine.KeyboardInput.IsKeyDown(Enjine.Keys.A)) {
         context.ChangeState(Mario.GlobalMapState);
     }
 };
