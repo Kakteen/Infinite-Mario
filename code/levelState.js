@@ -464,7 +464,8 @@ Mario.LevelState.prototype.CheckForChange = function(context) {
 	}
 	else {
 		if (this.GotoMapState) {
-			context.ChangeState(Mario.GlobalMapState);
+			if (Mario.SaveGame) Mario.SaveGame();
+            context.ChangeState(Mario.GlobalMapState);
 		}
 	}
 };
