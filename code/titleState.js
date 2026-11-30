@@ -44,6 +44,8 @@ Mario.TitleState.prototype.Enter = function() {
 	//set up the global main character variable
 	Mario.MarioCharacter = new Mario.Character();
 	Mario.MarioCharacter.Image = Enjine.Resources.Images["smallMario"];
+    // Restore the last local checkpoint after the player object exists.
+    if (Mario.LoadGame) Mario.LoadGame();
 
 	Mario.PlayTitleMusic();
 };
