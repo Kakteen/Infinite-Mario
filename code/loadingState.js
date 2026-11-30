@@ -138,9 +138,6 @@ Mario.LoadingState.prototype.CheckForChange = function(context) {
     if (this.ImagesLoaded) {
 		//set up the global map state variable
 		Mario.GlobalMapState = new Mario.MapState();
-	
-        
-        if (Mario.LoadGame) Mario.LoadGame();
 context.ChangeState(new Mario.TitleState());
     }
 };
