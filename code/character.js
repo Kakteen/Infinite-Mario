@@ -20,6 +20,7 @@ Mario.Character = function() {
     this.MayJump = false;
     this.Ducking = false;
     this.Sliding = false;
+    this.GroundPounding = false;
     this.JumpTime = 0;
     this.XJumpSpeed = 0;
     this.YJumpSpeed = 0;
@@ -62,6 +63,7 @@ Mario.Character.prototype.Initialize = function(world) {
     this.MayJump = false;
     this.Ducking = false;
     this.Sliding = false;
+    this.GroundPounding = false;
     this.JumpTime = 0;
     this.XJumpSpeed = 0;
     this.YJumpSpeed = 0;
@@ -175,7 +177,16 @@ Mario.Character.prototype.Move = function() {
     this.WasOnGround = this.OnGround;
     var sideWaysSpeed = Enjine.KeyboardInput.IsKeyDown(Enjine.Keys.A) ? 1.2 : 0.6;
     
+    // Down starts a ground pound while airborne; it lasts until landing.
+    if (!this.OnGround && !this.GroundPounding && Enjine.KeyboardInput.IsKeyDown(Enjine.Keys.Down)) {
+        this.GroundPounding = true;
+        this.JumpTime = 0;
+        this.Ya = 16;
+        this.Xa *= 0.65;
+    }
+
     if (this.OnGround) {
+        this.GroundPounding = false;
         if (Enjine.KeyboardInput.IsKeyDown(Enjine.Keys.Down) && this.Large) {
             this.Ducking = true;
         } else {
@@ -298,7 +309,10 @@ Mario.Character.prototype.Move = function() {
     }
     
     if (!this.OnGround) {
-        this.Ya += 3;
+        this.Ya += this.GroundPounding ? 0 : 3;
+        if (this.GroundPounding) {
+            this.Ya = Math.max(this.Ya, 16);
+        }
     }
     
     if (this.Carried !== null) {
