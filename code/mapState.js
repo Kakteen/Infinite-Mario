@@ -636,6 +636,7 @@ Mario.MapState.prototype.LevelWon = function() {
     var x = this.XMario / 16, y = this.YMario / 16;
     if (this.Data[x][y] === -2) {
         this.NextWorld();
+        if (Mario.SaveGame) Mario.SaveGame();
         return;
     }
     if (this.Data[x][y] !== -3) {
