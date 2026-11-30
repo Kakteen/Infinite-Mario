@@ -14,10 +14,12 @@ Enjine.GameCanvas.prototype = {
     Initialize: function(canvasId, resWidth, resHeight) {
 		this.Canvas = document.getElementById(canvasId);
 		this.Context2D = this.Canvas.getContext("2d");
+		this.Context2D.imageSmoothingEnabled = false;
 		this.BackBuffer = document.createElement("canvas");
 		this.BackBuffer.width = resWidth;
 		this.BackBuffer.height = resHeight;
 		this.BackBufferContext2D = this.BackBuffer.getContext("2d");
+		this.BackBufferContext2D.imageSmoothingEnabled = false;
 	},
 	
     BeginDraw: function() {
