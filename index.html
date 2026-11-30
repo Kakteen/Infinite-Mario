@@ -91,6 +91,54 @@
       font: 16px Arial, sans-serif;
       touch-action: manipulation;
     }
+    #game-menu {
+      display: flex;
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      left: max(10px, env(safe-area-inset-left));
+      z-index: 31;
+      gap: 6px;
+      flex-wrap: wrap;
+      max-width: calc(100vw - 130px);
+    }
+    .menu-button {
+      border: 3px solid #40230f;
+      border-radius: 7px;
+      padding: 8px 10px;
+      background: linear-gradient(#ffcf58, #d98b35 70%, #a9571d);
+      color: #fff7cf;
+      font: bold 13px monospace;
+      text-shadow: 1px 1px #60320f;
+      box-shadow: inset 2px 2px #ffe6a1, 0 3px 0 #211006, 0 5px 8px rgba(0,0,0,.45);
+      touch-action: manipulation;
+    }
+    .menu-button:active { transform: translateY(2px); box-shadow: inset 2px 2px #ffe6a1, 0 1px 0 #211006; }
+    #pause-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,.72);
+      color: #fff;
+      font: bold clamp(28px, 6vw, 48px) monospace;
+      text-shadow: 3px 3px #8b1d12;
+      pointer-events: none;
+    }
+    #save-status {
+      position: fixed;
+      top: calc(max(10px, env(safe-area-inset-top)) + 48px);
+      left: max(12px, env(safe-area-inset-left));
+      z-index: 31;
+      display: none;
+      padding: 6px 9px;
+      border: 2px solid #40230f;
+      border-radius: 6px;
+      background: #1b6e2b;
+      color: white;
+      font: bold 12px monospace;
+    }
     #fullscreen-help {
       display: none;
       position: fixed;
@@ -122,6 +170,13 @@
     <p>Your browser does not support the canvas element.</p>
   </canvas>
 
+  <div id="game-menu" aria-label="Game menu">
+    <button class="menu-button" id="pause-button" type="button">Ⅱ PAUSE</button>
+    <button class="menu-button" id="save-button" type="button">💾 SAVE</button>
+    <button class="menu-button" id="load-button" type="button">↻ LOAD</button>
+  </div>
+  <div id="pause-overlay">PAUSED</div>
+  <div id="save-status" role="status"></div>
   <button id="fullscreen-toggle" type="button" aria-label="Toggle fullscreen">⛶ Vollbild</button>
   <div id="fullscreen-help" role="status"></div>
   <div id="touch-controls" aria-label="Touch controls">
@@ -158,6 +213,7 @@
 
   <!-- Mario game -->
   <script src="code/setup.js"></script>
+  <script src="code/saveSystem.js"></script>
   <script src="code/spriteCuts.js"></script>
   <script src="code/level.js"></script>
   <script src="code/backgroundGenerator.js"></script>
@@ -188,7 +244,66 @@
 
   <script>
     $(function () {
-      new Enjine.Application().Initialize(new Mario.LoadingState(), 320, 240);
+      window.MarioApp = new Enjine.Application();
+      window.MarioApp.Initialize(new Mario.LoadingState(), 320, 240);
+
+      var pauseButton = document.getElementById("pause-button");
+      var pauseOverlay = document.getElementById("pause-overlay");
+      var saveStatus = document.getElementById("save-status");
+      var isManuallyPaused = false;
+      function pauseGame(auto) {
+        if (!window.MarioApp || isManuallyPaused) return;
+        isManuallyPaused = true;
+        window.MarioApp.timer.Stop();
+        pauseOverlay.style.display = "flex";
+        pauseButton.textContent = "▶ RESUME";
+        if (auto) pauseOverlay.textContent = "PAUSED";
+        if (Enjine.Resources && Enjine.Resources.Sounds) {
+          Object.keys(Enjine.Resources.Sounds).forEach(function (name) {
+            Enjine.Resources.PauseSound(name);
+          });
+        }
+        touchButtons.forEach(function (button) {
+          Enjine.KeyboardInput.Pressed[Number(button.getAttribute("data-key"))] = false;
+          button.classList.remove("pressed");
+        });
+      }
+      function resumeGame() {
+        if (!window.MarioApp || !isManuallyPaused) return;
+        isManuallyPaused = false;
+        pauseOverlay.style.display = "none";
+        pauseButton.textContent = "Ⅱ PAUSE";
+        window.MarioApp.timer.Start();
+      }
+      pauseButton.addEventListener("click", function () {
+        if (isManuallyPaused) resumeGame();
+        else pauseGame(false);
+      });
+      function showSaveStatus(message, success) {
+        saveStatus.textContent = message;
+        saveStatus.style.background = success ? "#1b6e2b" : "#8b1d12";
+        saveStatus.style.display = "block";
+        window.setTimeout(function () { saveStatus.style.display = "none"; }, 2200);
+      }
+      document.getElementById("save-button").addEventListener("click", function () {
+        var ok = Mario.SaveGame && Mario.SaveGame();
+        showSaveStatus(ok ? "PROGRESS SAVED" : "NOTHING TO SAVE YET", !!ok);
+      });
+      document.getElementById("load-button").addEventListener("click", function () {
+        if (!localStorage.getItem("infiniteMarioSaveV1")) {
+          showSaveStatus("NO SAVE FOUND", false);
+          return;
+        }
+        if (window.confirm("Load saved progress? The current unsaved progress will be lost.")) {
+          window.location.reload();
+        }
+      });
+      document.addEventListener("visibilitychange", function () {
+        if (document.hidden) pauseGame(true);
+      });
+      window.addEventListener("pagehide", function () {
+        if (Mario.SaveGame) Mario.SaveGame();
+      });
 
       // Map held touch buttons to the same key codes used by the keyboard.
       var touchButtons = document.querySelectorAll("#touch-controls [data-key]");
