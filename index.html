@@ -24,12 +24,64 @@
       image-rendering: pixelated;
     }
   </style>
-  <script src="https://ajax.googleapis.com/ajax/libs/jquery/1.4.2/jquery.min.js"></script>
+  <script src="https://ajax.googleapis.com/ajax/libs/jquery/1.4.2/jquery.min.js"></script>\n  <style>
+    /* Touch controls for phones and tablets */
+    #touch-controls {
+      display: none;
+      position: fixed;
+      inset: auto 0 max(16px, env(safe-area-inset-bottom)) 0;
+      z-index: 10;
+      padding: 0 18px;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .touch-group {
+      display: flex;
+      gap: 12px;
+      align-items: flex-end;
+      pointer-events: auto;
+    }
+    .touch-button {
+      width: 64px;
+      height: 64px;
+      border: 2px solid rgba(255,255,255,.75);
+      border-radius: 18px;
+      background: rgba(35,35,35,.72);
+      color: #fff;
+      font: bold 28px/1 Arial, sans-serif;
+      box-shadow: 0 3px 8px rgba(0,0,0,.4);
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .touch-button.action { width: 70px; height: 70px; border-radius: 50%; }
+    .touch-button:active, .touch-button.pressed {
+      background: rgba(255,255,255,.38);
+      transform: scale(.96);
+    }
+    @media (pointer: coarse), (max-width: 800px) {
+      #touch-controls { display: flex; }
+    }
+  </style>
+
 </head>
 <body>
   <canvas id="canvas" width="640" height="480">
     <p>Your browser does not support the canvas element.</p>
   </canvas>
+
+  <div id="touch-controls" aria-label="Touch controls">
+    <div class="touch-group">
+      <button class="touch-button" type="button" data-key="37" aria-label="Move left">◀</button>
+      <button class="touch-button" type="button" data-key="39" aria-label="Move right">▶</button>
+    </div>
+    <div class="touch-group">
+      <button class="touch-button action" type="button" data-key="65" aria-label="Action / shoot">A</button>
+      <button class="touch-button action" type="button" data-key="83" aria-label="Jump">⤒</button>
+    </div>
+  </div>
 
   <!-- Enjine engine -->
   <script src="Enjine/core.js"></script>
@@ -81,6 +133,36 @@
   <script>
     $(function () {
       new Enjine.Application().Initialize(new Mario.LoadingState(), 320, 240);
+
+      // Map held touch buttons to the same key codes used by the keyboard.
+      var touchButtons = document.querySelectorAll("#touch-controls [data-key]");
+      touchButtons.forEach(function (button) {
+        var key = Number(button.getAttribute("data-key"));
+        function press(event) {
+          event.preventDefault();
+          Enjine.KeyboardInput.Pressed[key] = true;
+          button.classList.add("pressed");
+          if (button.setPointerCapture && event.pointerId !== undefined) {
+            button.setPointerCapture(event.pointerId);
+          }
+        }
+        function release(event) {
+          if (event) event.preventDefault();
+          Enjine.KeyboardInput.Pressed[key] = false;
+          button.classList.remove("pressed");
+        }
+        button.addEventListener("pointerdown", press);
+        button.addEventListener("pointerup", release);
+        button.addEventListener("pointercancel", release);
+        button.addEventListener("lostpointercapture", release);
+        button.addEventListener("contextmenu", function (event) { event.preventDefault(); });
+      });
+      window.addEventListener("blur", function () {
+        touchButtons.forEach(function (button) {
+          Enjine.KeyboardInput.Pressed[Number(button.getAttribute("data-key"))] = false;
+          button.classList.remove("pressed");
+        });
+      });
     });
   </script>
 </body>
