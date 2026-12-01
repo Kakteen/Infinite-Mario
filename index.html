@@ -325,6 +325,11 @@
           Enjine.KeyboardInput.Pressed[key] = false;
           button.classList.remove("pressed");
         }
+        // iOS Safari can still trigger double-tap page zoom on rapid button taps,
+        // even when pointer events are used. Cancel the native touch gesture here.
+        button.addEventListener("touchstart", function (event) {
+          event.preventDefault();
+        }, { passive: false });
         button.addEventListener("pointerdown", press);
         button.addEventListener("pointerup", release);
         button.addEventListener("pointercancel", release);
