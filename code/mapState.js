@@ -543,14 +543,13 @@ Mario.MapState.prototype.Update = function(delta) {
     this.WaterSprite.Update(delta);
     this.DecoSprite.Update(delta);
     this.HelpSprite.Update(delta);
-    // Center Mario's sprite frame on the 16x16 level-map tile.
     if (!Mario.MarioCharacter.Large) {
-        this.SmallMario.X = this.XMario + (this.XMarioA * delta) + (16 - this.SmallMario.FrameWidth) / 2 | 0;
-        this.SmallMario.Y = this.YMario + ((this.YMarioA * delta) | 0) + (16 - this.SmallMario.FrameHeight) / 2 | 0;
+        this.SmallMario.X = this.XMario + (this.XMarioA * delta) | 0;
+        this.SmallMario.Y = this.YMario + ((this.YMarioA * delta) | 0) - 6;
         this.SmallMario.Update(delta);
     } else {
-        this.LargeMario.X = this.XMario + (this.XMarioA * delta) + (16 - this.LargeMario.FrameWidth) / 2 | 0;
-        this.LargeMario.Y = this.YMario + ((this.YMarioA * delta) | 0) + (16 - this.LargeMario.FrameHeight) / 2 | 0;
+        this.LargeMario.X = this.XMario + (this.XMarioA * delta) | 0;
+        this.LargeMario.Y = this.YMario + ((this.YMarioA * delta) | 0) - 22;
         this.LargeMario.Update(delta);
     }
 };
