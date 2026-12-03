@@ -44,7 +44,9 @@ Mario.LoseState.prototype.Exit = function() {
 
 Mario.LoseState.prototype.Update = function(delta) {
     this.drawManager.Update(delta);
-    if (Enjine.KeyboardInput.IsKeyDown(Enjine.Keys.S)) {
+    if (Enjine.KeyboardInput.IsActionDown(Enjine.Actions.Confirm) ||
+        Enjine.KeyboardInput.IsActionDown(Enjine.Actions.Jump) ||
+        Enjine.KeyboardInput.IsActionDown(Enjine.Actions.Action)) {
         this.wasKeyDown = true;
     }
 };
@@ -54,7 +56,10 @@ Mario.LoseState.prototype.Draw = function(context) {
 };
 
 Mario.LoseState.prototype.CheckForChange = function(context) {
-    if (this.wasKeyDown && !Enjine.KeyboardInput.IsKeyDown(Enjine.Keys.S)) {
+    var anyDown = Enjine.KeyboardInput.IsActionDown(Enjine.Actions.Confirm) ||
+        Enjine.KeyboardInput.IsActionDown(Enjine.Actions.Jump) ||
+        Enjine.KeyboardInput.IsActionDown(Enjine.Actions.Action);
+    if (this.wasKeyDown && !anyDown) {
         context.ChangeState(new Mario.TitleState());
     }
 };

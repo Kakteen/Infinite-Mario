@@ -7,29 +7,177 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#000000">
-  <title>Infinite Mario - JavaScript</title>
+  <meta name="theme-color" content="#0b0c10">
+  <title>Infinite Mario - Retro Edition</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
   <script src="https://ajax.googleapis.com/ajax/libs/jquery/1.4.2/jquery.min.js"></script>
   <style>
+    :root {
+      --bg-void: #0b0c10;
+      --console-body: #1c1f28;
+      --console-ridge: #2f3443;
+      --console-shadow: #0a0b0f;
+      --bezel-bg: #111319;
+      --dpad-face: #282c37;
+      --dpad-hi: #414758;
+      --dpad-active: #f4b41b;
+      --btn-red: #d82820;
+      --btn-red-hi: #f3534b;
+      --btn-red-lo: #8b140f;
+      --btn-gold: #f4b41b;
+      --btn-gold-hi: #ffe27a;
+      --btn-gold-lo: #9f6709;
+      --pixel-font: "Press Start 2P", "Courier New", Courier, monospace;
+      --ink-light: #f8f5e6;
+      --ink-muted: #9aa2b8;
+    }
+
     * { box-sizing: border-box; }
+
     html, body {
       margin: 0;
       width: 100%;
       height: 100%;
       min-height: 100%;
       overflow: hidden;
-      background: #000;
+      background: var(--bg-void);
+      color: var(--ink-light);
+      font-family: var(--pixel-font);
       overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
     }
+
     body {
       position: relative;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
       height: 100vh;
       height: 100dvh;
       touch-action: none;
     }
+
+    /* Main responsive shell */
+    #game-shell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Top Retro Utility Strip */
+    #game-menu {
+      position: fixed;
+      top: max(8px, env(safe-area-inset-top));
+      left: max(8px, env(safe-area-inset-left));
+      right: max(8px, env(safe-area-inset-right));
+      z-index: 35;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .menu-cluster {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: nowrap;
+      pointer-events: auto;
+    }
+
+    .retro-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 32px;
+      min-width: 34px;
+      padding: 0 8px;
+      border: 2px solid #000;
+      border-radius: 0;
+      background: #2b303d;
+      color: var(--ink-light);
+      font-family: var(--pixel-font);
+      font-size: 9px;
+      line-height: 1;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      cursor: pointer;
+      box-shadow:
+        inset 2px 2px 0 rgba(255, 255, 255, 0.22),
+        inset -2px -2px 0 rgba(0, 0, 0, 0.45),
+        0 3px 0 #000;
+      touch-action: manipulation;
+      transition: transform 60ms linear;
+    }
+
+    .retro-btn:hover {
+      background: #363c4d;
+    }
+
+    .retro-btn:active,
+    .retro-btn.is-active {
+      transform: translateY(2px);
+      box-shadow:
+        inset 2px 2px 0 rgba(0, 0, 0, 0.4),
+        inset -2px -2px 0 rgba(255, 255, 255, 0.15),
+        0 1px 0 #000;
+    }
+
+    .retro-btn:focus-visible,
+    .modal-btn:focus-visible,
+    .key-chip:focus-visible {
+      outline: 2px solid var(--btn-gold);
+      outline-offset: 2px;
+    }
+
+    .retro-btn.gold {
+      background: #c97d10;
+      color: #fffbe6;
+      text-shadow: 1px 1px #522c00;
+    }
+
+    .retro-btn.gold:hover {
+      background: #dc8d18;
+    }
+
+    .retro-btn.red {
+      background: var(--btn-red);
+      color: #fff;
+      text-shadow: 1px 1px #4f0906;
+    }
+
+    .retro-btn.red:hover {
+      background: #e6342c;
+    }
+
+    .retro-btn svg {
+      width: 12px;
+      height: 12px;
+      flex-shrink: 0;
+      shape-rendering: crispEdges;
+    }
+
+    /* Screen Bezel & Canvas */
+    #screen-bezel {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #000;
+    }
+
     #canvas {
       display: block;
       width: min(100vw, 133.333dvh);
@@ -41,159 +189,753 @@
       image-rendering: pixelated;
       -ms-interpolation-mode: nearest-neighbor;
       object-fit: contain;
+      cursor: pointer;
     }
+
+    /* Touch Controls Container */
     #touch-controls {
       display: none;
       position: fixed;
-      inset: auto 0 max(12px, env(safe-area-inset-bottom)) 0;
-      z-index: 20;
+      inset: auto 0 max(10px, env(safe-area-inset-bottom)) 0;
+      z-index: 25;
       padding: 0 max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left));
       justify-content: space-between;
       align-items: flex-end;
       pointer-events: none;
-      user-select: none;
-      -webkit-user-select: none;
     }
-    .touch-group { display: flex; gap: 10px; align-items: flex-end; pointer-events: auto; }
-    .touch-button {
-      width: clamp(48px, 8vw, 64px);
-      height: clamp(48px, 8vw, 64px);
-      border: 2px solid rgba(255,255,255,.78);
-      border-radius: 16px;
-      background: rgba(35,35,35,.76);
-      color: #fff;
-      font: bold 26px/1 Arial, sans-serif;
-      box-shadow: 0 3px 8px rgba(0,0,0,.4);
-      touch-action: none;
-      -webkit-tap-highlight-color: transparent;
-      padding: 0;
-    }
-    .touch-button.action { width: clamp(58px, 9vw, 72px); height: clamp(58px, 9vw, 72px); border-radius: 50%; }
-    .touch-button:active, .touch-button.pressed { background: rgba(255,255,255,.38); transform: scale(.96); }
-    #dpad {
-      display: grid;
-      grid-template-columns: repeat(3, clamp(48px, 8vw, 64px));
-      grid-template-rows: repeat(2, clamp(48px, 8vw, 64px));
-      gap: 5px;
-    }
-    #dpad [data-key="38"] { grid-column: 2; grid-row: 1; }
-    #dpad [data-key="37"] { grid-column: 1; grid-row: 2; }
-    #dpad [data-key="40"] { grid-column: 2; grid-row: 2; }
-    #dpad [data-key="39"] { grid-column: 3; grid-row: 2; }
-    #fullscreen-toggle {
-      display: none;
-      position: fixed;
-      top: max(10px, env(safe-area-inset-top));
-      right: max(12px, env(safe-area-inset-right));
-      z-index: 30;
-      padding: 9px 13px;
-      border: 1px solid rgba(255,255,255,.65);
-      border-radius: 12px;
-      background: rgba(25,25,25,.78);
-      color: white;
-      font: 16px Arial, sans-serif;
-      touch-action: manipulation;
-    }
-    #game-menu {
+
+    body.touch-enabled #touch-controls {
       display: flex;
-      position: fixed;
-      top: max(10px, env(safe-area-inset-top));
-      left: max(10px, env(safe-area-inset-left));
-      z-index: 31;
-      gap: 6px;
-      flex-wrap: wrap;
-      max-width: calc(100vw - 130px);
     }
-    .menu-button {
-      border: 3px solid #40230f;
-      border-radius: 7px;
-      padding: 8px 10px;
-      background: linear-gradient(#ffcf58, #d98b35 70%, #a9571d);
-      color: #fff7cf;
-      font: bold 13px monospace;
-      text-shadow: 1px 1px #60320f;
-      box-shadow: inset 2px 2px #ffe6a1, 0 3px 0 #211006, 0 5px 8px rgba(0,0,0,.45);
-      touch-action: manipulation;
+
+    /* Left Pad Wrapper (Cross D-Pad or Virtual Stick) */
+    .pad-left-wrap {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
     }
-    .menu-button:active { transform: translateY(2px); box-shadow: inset 2px 2px #ffe6a1, 0 1px 0 #211006; }
+
+    /* Retro Cross D-Pad */
+    #dpad-zone {
+      position: relative;
+      width: 146px;
+      height: 146px;
+      border-radius: 50%;
+      background: rgba(16, 18, 25, 0.72);
+      border: 3px solid #090a0e;
+      box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, 0.12),
+        0 4px 0 rgba(0, 0, 0, 0.75);
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .dpad-cross {
+      position: relative;
+      width: 120px;
+      height: 120px;
+      pointer-events: none;
+    }
+
+    .dpad-arm {
+      position: absolute;
+      background: var(--dpad-face);
+      border: 2px solid #08090c;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink-muted);
+      box-shadow:
+        inset 2px 2px 0 var(--dpad-hi),
+        inset -2px -2px 0 #12141a;
+      transition: background 45ms linear, color 45ms linear, transform 45ms linear;
+    }
+
+    .dpad-arm svg {
+      width: 14px;
+      height: 14px;
+      shape-rendering: crispEdges;
+    }
+
+    .dpad-up {
+      top: 0;
+      left: 40px;
+      width: 40px;
+      height: 44px;
+      border-bottom: none;
+    }
+
+    .dpad-down {
+      bottom: 0;
+      left: 40px;
+      width: 40px;
+      height: 44px;
+      border-top: none;
+    }
+
+    .dpad-left {
+      top: 40px;
+      left: 0;
+      width: 44px;
+      height: 40px;
+      border-right: none;
+    }
+
+    .dpad-right {
+      top: 40px;
+      right: 0;
+      width: 44px;
+      height: 40px;
+      border-left: none;
+    }
+
+    .dpad-center {
+      position: absolute;
+      top: 40px;
+      left: 40px;
+      width: 40px;
+      height: 40px;
+      background: var(--dpad-face);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .dpad-dimple {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #1a1d25;
+      border: 2px solid #101218;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.7);
+    }
+
+    .dpad-arm.active {
+      background: #3d4354;
+      color: var(--btn-gold);
+      box-shadow:
+        inset 2px 2px 0 #12141a,
+        inset -2px -2px 0 rgba(244, 180, 27, 0.35);
+    }
+
+    /* Retro Virtual Stick */
+    #stick-zone {
+      display: none;
+      position: relative;
+      width: 146px;
+      height: 146px;
+      border-radius: 50%;
+      background: rgba(16, 18, 25, 0.78);
+      border: 3px solid #090a0e;
+      box-shadow:
+        inset 0 4px 10px rgba(0, 0, 0, 0.8),
+        0 4px 0 rgba(0, 0, 0, 0.75);
+      touch-action: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    body.pad-stick #dpad-zone { display: none; }
+    body.pad-stick #stick-zone { display: flex; }
+
+    .stick-gate {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      border: 2px dashed rgba(255, 255, 255, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    #stick-knob {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 28%, var(--btn-red-hi), var(--btn-red) 55%, var(--btn-red-lo));
+      border: 3px solid #090a0e;
+      box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, 0.35),
+        0 5px 0 #090a0e;
+      pointer-events: none;
+      transform: translate3d(0, 0, 0);
+    }
+
+    /* Right Action Pad (SNES/NES Tilted B / A) */
+    #action-pad {
+      pointer-events: auto;
+      position: relative;
+      width: 162px;
+      height: 130px;
+      touch-action: none;
+    }
+
+    .action-key {
+      position: absolute;
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      border: 3px solid #090a0e;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: #fff;
+      font-family: var(--pixel-font);
+      pointer-events: none;
+      transition: transform 45ms linear, box-shadow 45ms linear;
+    }
+
+    .action-key.btn-run {
+      left: 4px;
+      bottom: 8px;
+      background: linear-gradient(160deg, var(--btn-gold-hi) 0%, var(--btn-gold) 45%, var(--btn-gold-lo) 100%);
+      color: #2b1800;
+      box-shadow:
+        inset 2px 3px 0 rgba(255, 255, 255, 0.48),
+        inset -2px -3px 0 rgba(0, 0, 0, 0.3),
+        0 5px 0 #090a0e;
+    }
+
+    .action-key.btn-jump {
+      right: 4px;
+      top: 6px;
+      background: linear-gradient(160deg, var(--btn-red-hi) 0%, var(--btn-red) 50%, var(--btn-red-lo) 100%);
+      color: #fff9f5;
+      text-shadow: 1px 1px #4b0906;
+      box-shadow:
+        inset 2px 3px 0 rgba(255, 255, 255, 0.38),
+        inset -2px -3px 0 rgba(0, 0, 0, 0.38),
+        0 5px 0 #090a0e;
+    }
+
+    .action-key.pressed {
+      transform: translateY(4px);
+    }
+
+    .action-key.btn-run.pressed {
+      box-shadow:
+        inset 2px 3px 0 rgba(0, 0, 0, 0.35),
+        0 1px 0 #090a0e;
+    }
+
+    .action-key.btn-jump.pressed {
+      box-shadow:
+        inset 2px 3px 0 rgba(0, 0, 0, 0.42),
+        0 1px 0 #090a0e;
+    }
+
+    .action-letter {
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    .action-sub {
+      font-size: 7px;
+      line-height: 1;
+      opacity: 0.92;
+    }
+
+    /* Portrait Handheld Console Mode */
+    @media (orientation: portrait) {
+      body.touch-enabled #game-shell {
+        justify-content: space-between;
+        padding-top: calc(max(8px, env(safe-area-inset-top)) + 40px);
+        background: linear-gradient(180deg, #1b1e28 0%, #151720 100%);
+      }
+
+      body.touch-enabled #screen-bezel {
+        width: calc(100vw - 16px);
+        max-width: 540px;
+        padding: 8px;
+        background: var(--bezel-bg);
+        border: 3px solid #06070a;
+        box-shadow:
+          inset 2px 2px 0 var(--console-ridge),
+          inset -2px -2px 0 #050608,
+          0 4px 0 #06070a;
+      }
+
+      body.touch-enabled #canvas {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 4 / 3;
+        max-height: 48dvh;
+      }
+
+      body.touch-enabled #touch-controls {
+        position: relative;
+        inset: auto;
+        width: 100%;
+        flex: 1 1 auto;
+        min-height: 176px;
+        max-height: 270px;
+        padding: 12px max(16px, env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+        background: var(--console-body);
+        border-top: 3px solid var(--console-ridge);
+        box-shadow: inset 0 4px 0 #101218;
+        align-items: center;
+      }
+
+      body.touch-enabled #dpad-zone,
+      body.touch-enabled #stick-zone {
+        background: #14161e;
+      }
+    }
+
+    @media (max-width: 540px) {
+      .retro-btn {
+        height: 30px;
+        padding: 0 6px;
+        font-size: 8px;
+        gap: 4px;
+      }
+      .retro-btn .btn-label-hide-xs {
+        display: none;
+      }
+    }
+
+    /* Pause Overlay */
     #pause-overlay {
       display: none;
       position: fixed;
       inset: 0;
-      z-index: 25;
+      z-index: 28;
       align-items: center;
       justify-content: center;
-      background: rgba(0,0,0,.72);
-      color: #fff;
-      font: bold clamp(28px, 6vw, 48px) monospace;
-      text-shadow: 3px 3px #8b1d12;
-      pointer-events: none;
+      flex-direction: column;
+      gap: 14px;
+      background: rgba(8, 10, 16, 0.78);
+      pointer-events: auto;
     }
-    #save-status {
-      position: fixed;
-      top: calc(max(10px, env(safe-area-inset-top)) + 48px);
-      left: max(12px, env(safe-area-inset-left));
-      z-index: 31;
-      display: none;
-      padding: 6px 9px;
-      border: 2px solid #40230f;
-      border-radius: 6px;
-      background: #1b6e2b;
-      color: white;
-      font: bold 12px monospace;
-    }
-    #fullscreen-help {
-      display: none;
-      position: fixed;
-      left: 50%;
-      bottom: calc(max(12px, env(safe-area-inset-bottom)) + 130px);
-      transform: translateX(-50%);
-      z-index: 40;
-      max-width: calc(100vw - 32px);
-      padding: 9px 12px;
-      border-radius: 10px;
-      background: rgba(0,0,0,.85);
-      color: #fff;
-      font: 13px/1.4 Arial, sans-serif;
+
+    .pause-box {
+      padding: 18px 24px;
+      background: #121521;
+      border: 3px solid #000;
+      box-shadow:
+        inset 0 0 0 3px var(--btn-gold),
+        0 6px 0 #000;
       text-align: center;
     }
-    @media (pointer: coarse), (max-width: 800px) {
-      #touch-controls, #fullscreen-toggle { display: flex; }
+
+    .pause-title {
+      font-size: clamp(18px, 4vw, 26px);
+      color: var(--btn-gold);
+      text-shadow: 2px 2px #000;
+      margin: 0 0 10px 0;
     }
-    @media (orientation: portrait) and (pointer: coarse) {
-      #canvas { width: min(100vw, 75dvh); height: min(100dvh, 133.333vw); }
-      .touch-button { width: 52px; height: 52px; }
-      #dpad { grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(2, 52px); }
+
+    .pause-sub {
+      font-size: 9px;
+      color: var(--ink-light);
+      line-height: 1.7;
+      margin: 0 0 14px 0;
+    }
+
+    /* Toast Status Banner */
+    #save-status {
+      position: fixed;
+      top: calc(max(8px, env(safe-area-inset-top)) + 40px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 45;
+      display: none;
+      max-width: calc(100vw - 24px);
+      padding: 9px 14px;
+      border: 2px solid #000;
+      background: #155f25;
+      color: #fff;
+      font-size: 9px;
+      line-height: 1.5;
+      text-align: center;
+      box-shadow:
+        inset 2px 2px 0 rgba(255, 255, 255, 0.25),
+        0 4px 0 #000;
+    }
+
+    /* Retro Modals (Controls & Confirm Load) */
+    .retro-modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(5, 6, 10, 0.84);
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .retro-modal-backdrop.open {
+      display: flex;
+    }
+
+    .retro-modal {
+      width: 100%;
+      max-width: 480px;
+      max-height: calc(100dvh - 28px);
+      overflow-y: auto;
+      background: #141826;
+      border: 3px solid #000;
+      box-shadow:
+        inset 0 0 0 3px var(--btn-gold),
+        0 8px 0 #000;
+      padding: 18px 16px;
+      color: var(--ink-light);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid #2a3045;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 12px;
+      color: var(--btn-gold);
+      text-shadow: 2px 2px #000;
+    }
+
+    .modal-section {
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 2px solid #24293a;
+    }
+
+    .modal-section:last-child {
+      margin-bottom: 0;
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .modal-label {
+      display: block;
+      font-size: 8px;
+      color: var(--ink-muted);
+      margin-bottom: 8px;
+    }
+
+    .segmented-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .modal-btn {
+      appearance: none;
+      padding: 8px 10px;
+      border: 2px solid #000;
+      border-radius: 0;
+      background: #252b3d;
+      color: var(--ink-light);
+      font-family: var(--pixel-font);
+      font-size: 8px;
+      line-height: 1.2;
+      cursor: pointer;
+      box-shadow:
+        inset 2px 2px 0 rgba(255, 255, 255, 0.18),
+        0 3px 0 #000;
+    }
+
+    .modal-btn.active {
+      background: var(--btn-gold);
+      color: #241400;
+    }
+
+    .modal-btn.danger {
+      background: var(--btn-red);
+      color: #fff;
+    }
+
+    .modal-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #000;
+    }
+
+    .bind-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+
+    .bind-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      background: #0e111b;
+      border: 2px solid #24293a;
+    }
+
+    .bind-name {
+      font-size: 8px;
+      color: var(--ink-light);
+    }
+
+    .bind-keys {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .bind-alt {
+      font-size: 7px;
+      color: var(--ink-muted);
+    }
+
+    .key-chip {
+      appearance: none;
+      min-width: 72px;
+      padding: 6px 8px;
+      border: 2px solid #000;
+      background: #2b3247;
+      color: var(--btn-gold);
+      font-family: var(--pixel-font);
+      font-size: 8px;
+      text-align: center;
+      cursor: pointer;
+      box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.2), 0 2px 0 #000;
+    }
+
+    .key-chip.listening {
+      background: var(--btn-red);
+      color: #fff;
+    }
+
+    .gamepad-box {
+      padding: 8px 10px;
+      background: #0e111b;
+      border: 2px solid #24293a;
+      font-size: 8px;
+      line-height: 1.6;
+      color: var(--ink-muted);
+    }
+
+    .gamepad-box.connected {
+      border-color: #2ea043;
+      color: #8be29a;
+    }
+
+    @media (max-height: 460px) and (orientation: landscape) {
+      #dpad-zone, #stick-zone {
+        width: 122px;
+        height: 122px;
+      }
+      .dpad-cross {
+        transform: scale(0.84);
+      }
+      #action-pad {
+        width: 144px;
+        height: 116px;
+      }
+      .action-key {
+        width: 60px;
+        height: 60px;
+      }
+    }
+
+    .retro-modal--compact {
+      max-width: 360px;
+    }
+
+    .modal-copy {
+      font-size: 9px;
+      line-height: 1.7;
+      margin: 0 0 14px 0;
+    }
+
+    .bind-actions-row {
+      margin-top: 8px;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .segmented-row--spaced {
+      margin-bottom: 8px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .retro-btn, .dpad-arm, .action-key, .modal-btn {
+        transition: none;
+      }
     }
   </style>
-
 </head>
 <body>
-  <canvas id="canvas" width="640" height="480">
-    <p>Your browser does not support the canvas element.</p>
-  </canvas>
+  <div id="game-shell">
+    <div id="game-menu" aria-label="Game controls and menu">
+      <div class="menu-cluster">
+        <button class="retro-btn red" id="pause-button" type="button" aria-label="Pause or resume game">
+          <svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+            <rect x="2" y="2" width="3" height="8"/><rect x="7" y="2" width="3" height="8"/>
+          </svg>
+          <span>PAUSE</span>
+        </button>
+        <button class="retro-btn gold" id="save-button" type="button" aria-label="Save progress">
+          <svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+            <path d="M1 1h8l2 2v8H1V1zm2 1v3h5V2H3zm0 5v3h6V7H3z"/>
+          </svg>
+          <span class="btn-label-hide-xs">SAVE</span>
+        </button>
+        <button class="retro-btn gold" id="load-button" type="button" aria-label="Load saved progress">
+          <svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+            <path d="M6 2a4 4 0 1 1-3.5 6H4a2.5 2.5 0 1 0 .4-3.2L6 6H2V2l1.3 1.3A4 4 0 0 1 6 2z"/>
+          </svg>
+          <span class="btn-label-hide-xs">LOAD</span>
+        </button>
+      </div>
 
-  <div id="game-menu" aria-label="Game menu">
-    <button class="menu-button" id="pause-button" type="button">Ⅱ PAUSE</button>
-    <button class="menu-button" id="save-button" type="button">💾 SAVE</button>
-    <button class="menu-button" id="load-button" type="button">↻ LOAD</button>
-  </div>
-  <div id="pause-overlay">PAUSED</div>
-  <div id="save-status" role="status"></div>
-  <button id="fullscreen-toggle" type="button" aria-label="Toggle fullscreen">⛶ Vollbild</button>
-  <div id="fullscreen-help" role="status"></div>
-  <div id="touch-controls" aria-label="Touch controls">
-    <div class="touch-group">
-      <div id="dpad" aria-label="Direction pad">
-        <button class="touch-button" type="button" data-key="38" aria-label="Move up">▲</button>
-        <button class="touch-button" type="button" data-key="37" aria-label="Move left">◀</button>
-        <button class="touch-button" type="button" data-key="40" aria-label="Move down">▼</button>
-        <button class="touch-button" type="button" data-key="39" aria-label="Move right">▶</button>
+      <div class="menu-cluster">
+        <button class="retro-btn" id="mute-button" type="button" aria-label="Toggle sound effects">
+          <svg id="mute-icon" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+            <path d="M1 4h2l3-2v8L3 8H1V4zm7 0h1v4H8V4zm2-1h1v6h-1V3z"/>
+          </svg>
+          <span id="mute-label">SFX</span>
+        </button>
+        <button class="retro-btn" id="controls-button" type="button" aria-label="Open controls and gamepad settings">
+          <svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+            <path d="M1 3h10v6H1V3zm2 1v1H2v2h1v1h2V7h1V5H5V4H3zm5 1h1v1H8V5zm1 1h1v1H9V6z"/>
+          </svg>
+          <span>CTRL</span>
+        </button>
+        <button class="retro-btn" id="fullscreen-toggle" type="button" aria-label="Toggle fullscreen">
+          <svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+            <path d="M1 1h4v1H2v3H1V1zm6 0h4v4h-1V2H7V1zM1 7h1v3h3v1H1V7zm9 0h1v4H7v-1h3V7z"/>
+          </svg>
+          <span id="fullscreen-label">FULL</span>
+        </button>
       </div>
     </div>
-    <div class="touch-group">
-      <button class="touch-button action" type="button" data-key="65" aria-label="Action / shoot / start">A</button>
-      <button class="touch-button action" type="button" data-key="83" aria-label="Jump / start">⤒</button>
+
+    <div id="screen-bezel">
+      <canvas id="canvas" width="640" height="480">
+        <p>Your browser does not support the canvas element.</p>
+      </canvas>
+    </div>
+
+    <div id="touch-controls" aria-label="Retro touch controller">
+      <div class="pad-left-wrap">
+        <div id="dpad-zone" role="group" aria-label="Directional pad">
+          <div class="dpad-cross">
+            <div class="dpad-arm dpad-up" data-dir="Up">
+              <svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M6 2L10 7H2z"/></svg>
+            </div>
+            <div class="dpad-arm dpad-down" data-dir="Down">
+              <svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M6 10L2 5h8z"/></svg>
+            </div>
+            <div class="dpad-arm dpad-left" data-dir="Left">
+              <svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2 6l5-4v8z"/></svg>
+            </div>
+            <div class="dpad-arm dpad-right" data-dir="Right">
+              <svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M10 6L5 10V2z"/></svg>
+            </div>
+            <div class="dpad-center"><div class="dpad-dimple"></div></div>
+          </div>
+        </div>
+
+        <div id="stick-zone" role="group" aria-label="Virtual joystick">
+          <div class="stick-gate">
+            <div id="stick-knob"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="action-pad" role="group" aria-label="Action buttons">
+        <div class="action-key btn-run" id="touch-btn-run" data-action="Action">
+          <span class="action-letter">B</span>
+          <span class="action-sub">RUN/FIRE</span>
+        </div>
+        <div class="action-key btn-jump" id="touch-btn-jump" data-action="Jump">
+          <span class="action-letter">A</span>
+          <span class="action-sub">JUMP</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="pause-overlay" role="dialog" aria-modal="true" aria-label="Game paused">
+    <div class="pause-box">
+      <h2 class="pause-title">PAUSED</h2>
+      <p class="pause-sub">PRESS P / ESC / START TO CONTINUE</p>
+      <button class="modal-btn active" id="resume-overlay-btn" type="button">RESUME GAME</button>
+    </div>
+  </div>
+
+  <div id="save-status" role="status"></div>
+
+  <!-- Retro Controls & Gamepad Modal -->
+  <div id="controls-modal" class="retro-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="controls-modal-title">
+    <div class="retro-modal">
+      <div class="modal-header">
+        <h2 class="modal-title" id="controls-modal-title">CONTROLS &amp; PAD</h2>
+        <button class="modal-btn" id="controls-close-btn" type="button">CLOSE</button>
+      </div>
+
+      <div class="modal-section">
+        <span class="modal-label">KEYBOARD PRESET</span>
+        <div class="segmented-row">
+          <button class="modal-btn" id="preset-modern-btn" type="button">MODERN (WASD / SPACE)</button>
+          <button class="modal-btn" id="preset-classic-btn" type="button">CLASSIC (ARROWS + S/A)</button>
+        </div>
+      </div>
+
+      <div class="modal-section">
+        <span class="modal-label">KEY BINDINGS (CLICK TO REBIND)</span>
+        <div class="bind-grid" id="bind-grid"></div>
+        <div class="segmented-row bind-actions-row">
+          <button class="modal-btn" id="up-jump-toggle" type="button">W / ↑ JUMP: ON</button>
+          <button class="modal-btn" id="reset-binds-btn" type="button">RESET KEYS</button>
+        </div>
+      </div>
+
+      <div class="modal-section">
+        <span class="modal-label">MOBILE &amp; TOUCH PAD</span>
+        <div class="segmented-row segmented-row--spaced">
+          <button class="modal-btn" id="pad-dpad-btn" type="button">CROSS D-PAD</button>
+          <button class="modal-btn" id="pad-stick-btn" type="button">JOYSTICK</button>
+          <button class="modal-btn" id="haptics-toggle-btn" type="button">HAPTIC: ON</button>
+        </div>
+        <div class="segmented-row">
+          <button class="modal-btn" id="touch-auto-btn" type="button">TOUCH: AUTO</button>
+          <button class="modal-btn" id="touch-on-btn" type="button">TOUCH: ON</button>
+          <button class="modal-btn" id="touch-off-btn" type="button">TOUCH: OFF</button>
+        </div>
+      </div>
+
+      <div class="modal-section">
+        <span class="modal-label">GAMEPAD / CONTROLLER</span>
+        <div class="gamepad-box" id="gamepad-status-box">
+          NO GAMEPAD DETECTED — PLUG IN OR PRESS ANY BUTTON
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Retro Confirm Load Modal (replaces window.confirm for iframe safety) -->
+  <div id="confirm-modal" class="retro-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <div class="retro-modal retro-modal--compact">
+      <div class="modal-header">
+        <h2 class="modal-title" id="confirm-modal-title">LOAD CHECKPOINT?</h2>
+      </div>
+      <p class="modal-copy">
+        RESTORE YOUR SAVED WORLD MAP PROGRESS? UNSAVED LEVEL PROGRESS WILL BE LOST.
+      </p>
+      <div class="segmented-row" style="justify-content: flex-end;">
+        <button class="modal-btn" id="confirm-load-cancel" type="button">CANCEL</button>
+        <button class="modal-btn active" id="confirm-load-ok" type="button">LOAD SAVE</button>
+      </div>
     </div>
   </div>
 
@@ -247,100 +989,552 @@
 
   <script>
     $(function () {
+      Enjine.Resources.LoadMuteSetting();
       window.MarioApp = new Enjine.Application();
       window.MarioApp.Initialize(new Mario.LoadingState(), 320, 240);
 
+      var Input = Enjine.KeyboardInput;
+      var Actions = Enjine.Actions;
       var pauseButton = document.getElementById("pause-button");
       var pauseOverlay = document.getElementById("pause-overlay");
       var saveStatus = document.getElementById("save-status");
+      var controlsModal = document.getElementById("controls-modal");
+      var confirmModal = document.getElementById("confirm-modal");
+      var muteButton = document.getElementById("mute-button");
+      var muteLabel = document.getElementById("mute-label");
+      var statusTimer = null;
+
       var isManuallyPaused = false;
-      function pauseGame(auto) {
-        if (!window.MarioApp || isManuallyPaused) return;
-        isManuallyPaused = true;
-        window.MarioApp.timer.Stop();
-        pauseOverlay.style.display = "flex";
-        pauseButton.textContent = "▶ RESUME";
-        if (auto) pauseOverlay.textContent = "PAUSED";
+      var wasPausedBeforeModal = false;
+
+      function hapticPulse(ms) {
+        if (Input.Haptics && navigator.vibrate) {
+          try { navigator.vibrate(ms || 8); } catch (e) {}
+        }
+      }
+
+      function showStatus(message, isOk) {
+        saveStatus.textContent = message;
+        saveStatus.style.background = isOk ? "#155f25" : "#8b1d12";
+        saveStatus.style.display = "block";
+        if (statusTimer) window.clearTimeout(statusTimer);
+        statusTimer = window.setTimeout(function () {
+          saveStatus.style.display = "none";
+        }, 2200);
+      }
+
+      function pauseAllSounds() {
         if (Enjine.Resources && Enjine.Resources.Sounds) {
           Object.keys(Enjine.Resources.Sounds).forEach(function (name) {
             Enjine.Resources.PauseSound(name);
           });
         }
-        touchButtons.forEach(function (button) {
-          Enjine.KeyboardInput.Pressed[Number(button.getAttribute("data-key"))] = false;
-          button.classList.remove("pressed");
-        });
       }
+
+      function pauseGame(silentOverlay) {
+        if (!window.MarioApp || isManuallyPaused) return;
+        isManuallyPaused = true;
+        window.MarioApp.timer.Stop();
+        Input.ClearAll();
+        clearTouchVisuals();
+        if (!silentOverlay) {
+          pauseOverlay.style.display = "flex";
+        }
+        pauseButton.classList.add("is-active");
+        pauseButton.querySelector("span").textContent = "PLAY";
+        pauseAllSounds();
+      }
+
       function resumeGame() {
         if (!window.MarioApp || !isManuallyPaused) return;
         isManuallyPaused = false;
         pauseOverlay.style.display = "none";
-        pauseButton.textContent = "Ⅱ PAUSE";
+        pauseButton.classList.remove("is-active");
+        pauseButton.querySelector("span").textContent = "PAUSE";
         window.MarioApp.timer.Start();
       }
-      pauseButton.addEventListener("click", function () {
-        if (isManuallyPaused) resumeGame();
-        else pauseGame(false);
-      });
-      function showSaveStatus(message, success) {
-        saveStatus.textContent = message;
-        saveStatus.style.background = success ? "#1b6e2b" : "#8b1d12";
-        saveStatus.style.display = "block";
-        window.setTimeout(function () { saveStatus.style.display = "none"; }, 2200);
-      }
-      document.getElementById("save-button").addEventListener("click", function () {
-        var ok = Mario.SaveGame && Mario.SaveGame();
-        showSaveStatus(ok ? "PROGRESS SAVED" : "NOTHING TO SAVE YET", !!ok);
-      });
-      document.getElementById("load-button").addEventListener("click", function () {
-        if (!localStorage.getItem("infiniteMarioSaveV1")) {
-          showSaveStatus("NO SAVE FOUND", false);
+
+      function togglePause() {
+        if (controlsModal.classList.contains("open")) {
+          closeControlsModal();
           return;
         }
-        if (window.confirm("Load saved progress? The current unsaved progress will be lost.")) {
+        if (confirmModal.classList.contains("open")) {
+          closeConfirmModal();
+          return;
+        }
+        if (isManuallyPaused) resumeGame();
+        else pauseGame(false);
+      }
+
+      Input.OnPauseToggle = togglePause;
+      Input.OnInputActivity = function () {
+        Enjine.Resources.UnlockAudio();
+      };
+
+      pauseButton.addEventListener("click", togglePause);
+      document.getElementById("resume-overlay-btn").addEventListener("click", resumeGame);
+
+      // Mute button
+      function syncMuteUI() {
+        var muted = !!Enjine.Resources.Muted;
+        muteLabel.textContent = muted ? "MUTE" : "SFX";
+        muteButton.classList.toggle("red", muted);
+      }
+      syncMuteUI();
+      muteButton.addEventListener("click", function () {
+        Enjine.Resources.UnlockAudio();
+        Enjine.Resources.SetMuted(!Enjine.Resources.Muted);
+        syncMuteUI();
+        showStatus(Enjine.Resources.Muted ? "SOUND MUTED" : "SOUND ON", true);
+      });
+
+      // Save & Load buttons (in-page retro modal instead of window.confirm)
+      document.getElementById("save-button").addEventListener("click", function () {
+        var ok = Mario.SaveGame && Mario.SaveGame();
+        showStatus(ok ? "PROGRESS SAVED" : "REACH MAP TO SAVE", !!ok);
+      });
+
+      function openConfirmModal() {
+        wasPausedBeforeModal = isManuallyPaused;
+        pauseGame(true);
+        confirmModal.classList.add("open");
+      }
+
+      function closeConfirmModal() {
+        confirmModal.classList.remove("open");
+        if (!wasPausedBeforeModal) resumeGame();
+        else pauseOverlay.style.display = "flex";
+      }
+
+      document.getElementById("load-button").addEventListener("click", function () {
+        if (!localStorage.getItem("infiniteMarioSaveV1")) {
+          showStatus("NO SAVE FOUND", false);
+          return;
+        }
+        openConfirmModal();
+      });
+
+      document.getElementById("confirm-load-cancel").addEventListener("click", closeConfirmModal);
+      document.getElementById("confirm-load-ok").addEventListener("click", function () {
+        confirmModal.classList.remove("open");
+        if (Mario.GlobalMapState && Mario.MarioCharacter && Mario.LoadGame && Mario.LoadGame()) {
+          window.MarioApp.stateContext.ChangeState(Mario.GlobalMapState);
+          isManuallyPaused = false;
+          pauseOverlay.style.display = "none";
+          pauseButton.classList.remove("is-active");
+          pauseButton.querySelector("span").textContent = "PAUSE";
+          window.MarioApp.timer.Start();
+          showStatus("CHECKPOINT LOADED", true);
+        } else {
           window.location.reload();
         }
       });
+
+      // Touch Mode & Pad Style Detection
+      var coarseQuery = window.matchMedia ? window.matchMedia("(pointer: coarse)") : null;
+      var smallQuery = window.matchMedia ? window.matchMedia("(max-width: 820px)") : null;
+
+      function applyBodyControlClasses() {
+        var isCoarse = (coarseQuery && coarseQuery.matches) || (smallQuery && smallQuery.matches) || ("ontouchstart" in window && window.innerWidth <= 1024);
+        var showTouch = Input.TouchMode === "on" || (Input.TouchMode === "auto" && isCoarse);
+        document.body.classList.toggle("touch-enabled", showTouch);
+        document.body.classList.toggle("pad-stick", Input.MobilePadMode === "stick");
+      }
+
+      if (coarseQuery && coarseQuery.addEventListener) {
+        coarseQuery.addEventListener("change", applyBodyControlClasses);
+      }
+      if (smallQuery && smallQuery.addEventListener) {
+        smallQuery.addEventListener("change", applyBodyControlClasses);
+      }
+      window.addEventListener("resize", applyBodyControlClasses);
+      applyBodyControlClasses();
+
+      // Controls Modal Rendering & Rebinding
+      var bindOrder = [
+        { action: Actions.Left, label: "MOVE LEFT" },
+        { action: Actions.Right, label: "MOVE RIGHT" },
+        { action: Actions.Up, label: "MAP UP" },
+        { action: Actions.Down, label: "DUCK / DOWN" },
+        { action: Actions.Jump, label: "JUMP" },
+        { action: Actions.Action, label: "RUN / FIRE" },
+        { action: Actions.Pause, label: "PAUSE" }
+      ];
+
+      function renderControlsModal() {
+        document.getElementById("preset-modern-btn").classList.toggle("active", Input.Preset === "modern");
+        document.getElementById("preset-classic-btn").classList.toggle("active", Input.Preset === "classic");
+
+        var upBtn = document.getElementById("up-jump-toggle");
+        upBtn.textContent = "W / ↑ JUMP: " + (Input.UpToJump ? "ON" : "OFF");
+        upBtn.classList.toggle("active", Input.UpToJump);
+
+        document.getElementById("pad-dpad-btn").classList.toggle("active", Input.MobilePadMode === "dpad");
+        document.getElementById("pad-stick-btn").classList.toggle("active", Input.MobilePadMode === "stick");
+
+        var hapticBtn = document.getElementById("haptics-toggle-btn");
+        hapticBtn.textContent = "HAPTIC: " + (Input.Haptics ? "ON" : "OFF");
+        hapticBtn.classList.toggle("active", Input.Haptics);
+
+        document.getElementById("touch-auto-btn").classList.toggle("active", Input.TouchMode === "auto");
+        document.getElementById("touch-on-btn").classList.toggle("active", Input.TouchMode === "on");
+        document.getElementById("touch-off-btn").classList.toggle("active", Input.TouchMode === "off");
+
+        var grid = document.getElementById("bind-grid");
+        grid.innerHTML = "";
+        bindOrder.forEach(function (item) {
+          var row = document.createElement("div");
+          row.className = "bind-row";
+
+          var nameEl = document.createElement("span");
+          nameEl.className = "bind-name";
+          nameEl.textContent = item.label;
+
+          var keysWrap = document.createElement("div");
+          keysWrap.className = "bind-keys";
+
+          var codes = Input.Bindings[item.action] || [];
+          if (codes.length > 1) {
+            var alt = document.createElement("span");
+            alt.className = "bind-alt";
+            alt.textContent = codes.slice(1).map(Input.FormatKeyCode).join(" / ");
+            keysWrap.appendChild(alt);
+          }
+
+          var chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "key-chip";
+          chip.textContent = codes[0] ? Input.FormatKeyCode(codes[0]) : "-";
+          chip.addEventListener("click", function () {
+            document.querySelectorAll(".key-chip.listening").forEach(function (el) {
+              el.classList.remove("listening");
+            });
+            chip.classList.add("listening");
+            chip.textContent = "PRESS KEY";
+            Input.CaptureNextKey(function (newCode) {
+              if (newCode) {
+                Input.SetBinding(item.action, newCode);
+              }
+              renderControlsModal();
+            });
+          });
+
+          keysWrap.appendChild(chip);
+          row.appendChild(nameEl);
+          row.appendChild(keysWrap);
+          grid.appendChild(row);
+        });
+
+        updateGamepadBanner(Input.GamepadConnected, Input.GamepadName);
+        applyBodyControlClasses();
+      }
+
+      function updateGamepadBanner(connected, name) {
+        var box = document.getElementById("gamepad-status-box");
+        box.classList.toggle("connected", !!connected);
+        if (connected) {
+          var shortName = (name || "CONTROLLER").slice(0, 38).toUpperCase();
+          box.textContent = "CONNECTED: " + shortName + " (D-PAD / STICK + A/B/X/Y + START)";
+        } else {
+          box.textContent = "NO GAMEPAD DETECTED — PLUG IN OR PRESS ANY BUTTON";
+        }
+      }
+
+      Input.OnGamepadChange = updateGamepadBanner;
+      Input.OnSettingsChange = applyBodyControlClasses;
+
+      function openControlsModal() {
+        wasPausedBeforeModal = isManuallyPaused;
+        pauseGame(true);
+        renderControlsModal();
+        controlsModal.classList.add("open");
+      }
+
+      function closeControlsModal() {
+        Input.CaptureNextKey(null);
+        controlsModal.classList.remove("open");
+        if (!wasPausedBeforeModal) resumeGame();
+        else pauseOverlay.style.display = "flex";
+      }
+
+      document.getElementById("controls-button").addEventListener("click", openControlsModal);
+      document.getElementById("controls-close-btn").addEventListener("click", closeControlsModal);
+
+      document.getElementById("preset-modern-btn").addEventListener("click", function () {
+        Input.SetPreset("modern");
+        renderControlsModal();
+      });
+      document.getElementById("preset-classic-btn").addEventListener("click", function () {
+        Input.SetPreset("classic");
+        renderControlsModal();
+      });
+      document.getElementById("up-jump-toggle").addEventListener("click", function () {
+        Input.UpToJump = !Input.UpToJump;
+        Input.SaveSettings();
+        renderControlsModal();
+      });
+      document.getElementById("reset-binds-btn").addEventListener("click", function () {
+        Input.ResetBindings();
+        renderControlsModal();
+      });
+      document.getElementById("pad-dpad-btn").addEventListener("click", function () {
+        Input.MobilePadMode = "dpad";
+        Input.SaveSettings();
+        renderControlsModal();
+      });
+      document.getElementById("pad-stick-btn").addEventListener("click", function () {
+        Input.MobilePadMode = "stick";
+        Input.SaveSettings();
+        renderControlsModal();
+      });
+      document.getElementById("haptics-toggle-btn").addEventListener("click", function () {
+        Input.Haptics = !Input.Haptics;
+        Input.SaveSettings();
+        renderControlsModal();
+      });
+      document.getElementById("touch-auto-btn").addEventListener("click", function () {
+        Input.TouchMode = "auto";
+        Input.SaveSettings();
+        renderControlsModal();
+      });
+      document.getElementById("touch-on-btn").addEventListener("click", function () {
+        Input.TouchMode = "on";
+        Input.SaveSettings();
+        renderControlsModal();
+      });
+      document.getElementById("touch-off-btn").addEventListener("click", function () {
+        Input.TouchMode = "off";
+        Input.SaveSettings();
+        renderControlsModal();
+      });
+
+      // Slide-capable Cross D-Pad (supports smooth thumb sliding & diagonals)
+      var dpadZone = document.getElementById("dpad-zone");
+      var dpadArms = {
+        Up: dpadZone.querySelector('[data-dir="Up"]'),
+        Down: dpadZone.querySelector('[data-dir="Down"]'),
+        Left: dpadZone.querySelector('[data-dir="Left"]'),
+        Right: dpadZone.querySelector('[data-dir="Right"]')
+      };
+      var activeDpadPointer = null;
+      var prevDpadState = { Up: false, Down: false, Left: false, Right: false };
+
+      function applyDpadVector(dx, dy, radius) {
+        var dist = Math.hypot(dx, dy);
+        var deadzone = radius * 0.16;
+        var next = { Up: false, Down: false, Left: false, Right: false };
+
+        if (dist > deadzone) {
+          var angle = Math.atan2(dy, dx) * (180 / Math.PI); // -180..180, 0 is right
+          // 8-way slicing with generous cardinal sectors
+          if (angle >= -67.5 && angle <= 67.5) next.Right = true;
+          if (angle >= 112.5 || angle <= -112.5) next.Left = true;
+          if (angle >= 22.5 && angle <= 157.5) next.Down = true;
+          if (angle <= -22.5 && angle >= -157.5) next.Up = true;
+        }
+
+        ["Up", "Down", "Left", "Right"].forEach(function (dir) {
+          if (next[dir] !== prevDpadState[dir]) {
+            if (next[dir]) hapticPulse(6);
+            prevDpadState[dir] = next[dir];
+          }
+          Input.SetTouchAction(Actions[dir], next[dir]);
+          dpadArms[dir].classList.toggle("active", next[dir]);
+        });
+      }
+
+      function clearDpad() {
+        activeDpadPointer = null;
+        ["Up", "Down", "Left", "Right"].forEach(function (dir) {
+          prevDpadState[dir] = false;
+          Input.SetTouchAction(Actions[dir], false);
+          dpadArms[dir].classList.remove("active");
+        });
+      }
+
+      dpadZone.addEventListener("touchstart", function (e) { e.preventDefault(); }, { passive: false });
+      dpadZone.addEventListener("pointerdown", function (e) {
+        e.preventDefault();
+        Enjine.Resources.UnlockAudio();
+        activeDpadPointer = e.pointerId;
+        if (dpadZone.setPointerCapture) dpadZone.setPointerCapture(e.pointerId);
+        var rect = dpadZone.getBoundingClientRect();
+        applyDpadVector(e.clientX - (rect.left + rect.width / 2), e.clientY - (rect.top + rect.height / 2), rect.width / 2);
+      });
+      dpadZone.addEventListener("pointermove", function (e) {
+        if (activeDpadPointer !== e.pointerId) return;
+        e.preventDefault();
+        var rect = dpadZone.getBoundingClientRect();
+        applyDpadVector(e.clientX - (rect.left + rect.width / 2), e.clientY - (rect.top + rect.height / 2), rect.width / 2);
+      });
+      dpadZone.addEventListener("pointerup", function (e) {
+        if (activeDpadPointer === e.pointerId) clearDpad();
+      });
+      dpadZone.addEventListener("pointercancel", function (e) {
+        if (activeDpadPointer === e.pointerId) clearDpad();
+      });
+      dpadZone.addEventListener("lostpointercapture", clearDpad);
+      dpadZone.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+      // Virtual Retro Joystick
+      var stickZone = document.getElementById("stick-zone");
+      var stickKnob = document.getElementById("stick-knob");
+      var activeStickPointer = null;
+
+      function updateStick(clientX, clientY) {
+        var rect = stickZone.getBoundingClientRect();
+        var cx = rect.left + rect.width / 2;
+        var cy = rect.top + rect.height / 2;
+        var maxR = rect.width * 0.32;
+        var dx = clientX - cx;
+        var dy = clientY - cy;
+        var dist = Math.hypot(dx, dy);
+        if (dist > maxR && dist > 0) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        stickKnob.style.transform = "translate3d(" + dx.toFixed(1) + "px," + dy.toFixed(1) + "px,0)";
+        applyDpadVector(dx, dy, maxR);
+      }
+
+      function clearStick() {
+        activeStickPointer = null;
+        stickKnob.style.transform = "translate3d(0,0,0)";
+        clearDpad();
+      }
+
+      stickZone.addEventListener("touchstart", function (e) { e.preventDefault(); }, { passive: false });
+      stickZone.addEventListener("pointerdown", function (e) {
+        e.preventDefault();
+        Enjine.Resources.UnlockAudio();
+        activeStickPointer = e.pointerId;
+        if (stickZone.setPointerCapture) stickZone.setPointerCapture(e.pointerId);
+        updateStick(e.clientX, e.clientY);
+      });
+      stickZone.addEventListener("pointermove", function (e) {
+        if (activeStickPointer !== e.pointerId) return;
+        e.preventDefault();
+        updateStick(e.clientX, e.clientY);
+      });
+      stickZone.addEventListener("pointerup", function (e) {
+        if (activeStickPointer === e.pointerId) clearStick();
+      });
+      stickZone.addEventListener("pointercancel", function (e) {
+        if (activeStickPointer === e.pointerId) clearStick();
+      });
+      stickZone.addEventListener("lostpointercapture", clearStick);
+      stickZone.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+      // Multi-touch Action Pad (supports independent fingers AND thumb-roll across B & A)
+      var actionPad = document.getElementById("action-pad");
+      var runBtnEl = document.getElementById("touch-btn-run");
+      var jumpBtnEl = document.getElementById("touch-btn-jump");
+      var actionPointers = {}; // pointerId -> { run: bool, jump: bool }
+
+      function hitActionTargets(clientX, clientY) {
+        var rRun = runBtnEl.getBoundingClientRect();
+        var rJump = jumpBtnEl.getBoundingClientRect();
+        var pad = 12; // generous finger hitbox padding
+        var dRun = Math.hypot(clientX - (rRun.left + rRun.width / 2), clientY - (rRun.top + rRun.height / 2));
+        var dJump = Math.hypot(clientX - (rJump.left + rJump.width / 2), clientY - (rJump.top + rJump.height / 2));
+        var inRun = dRun <= (rRun.width / 2 + pad);
+        var inJump = dJump <= (rJump.width / 2 + pad);
+        return { run: inRun, jump: inJump };
+      }
+
+      function syncActionPointers() {
+        var runActive = false;
+        var jumpActive = false;
+        Object.keys(actionPointers).forEach(function (pid) {
+          if (actionPointers[pid].run) runActive = true;
+          if (actionPointers[pid].jump) jumpActive = true;
+        });
+
+        var wasRun = runBtnEl.classList.contains("pressed");
+        var wasJump = jumpBtnEl.classList.contains("pressed");
+        if ((runActive && !wasRun) || (jumpActive && !wasJump)) {
+          hapticPulse(8);
+        }
+
+        Input.SetTouchAction(Actions.Action, runActive);
+        Input.SetTouchAction(Actions.Jump, jumpActive);
+        runBtnEl.classList.toggle("pressed", runActive);
+        jumpBtnEl.classList.toggle("pressed", jumpActive);
+      }
+
+      function clearTouchVisuals() {
+        clearDpad();
+        stickKnob.style.transform = "translate3d(0,0,0)";
+        activeStickPointer = null;
+        actionPointers = {};
+        runBtnEl.classList.remove("pressed");
+        jumpBtnEl.classList.remove("pressed");
+      }
+
+      actionPad.addEventListener("touchstart", function (e) { e.preventDefault(); }, { passive: false });
+      actionPad.addEventListener("pointerdown", function (e) {
+        e.preventDefault();
+        Enjine.Resources.UnlockAudio();
+        if (actionPad.setPointerCapture) actionPad.setPointerCapture(e.pointerId);
+        actionPointers[e.pointerId] = hitActionTargets(e.clientX, e.clientY);
+        syncActionPointers();
+      });
+      actionPad.addEventListener("pointermove", function (e) {
+        if (!actionPointers[e.pointerId]) return;
+        e.preventDefault();
+        actionPointers[e.pointerId] = hitActionTargets(e.clientX, e.clientY);
+        syncActionPointers();
+      });
+      function releaseActionPointer(e) {
+        if (actionPointers[e.pointerId]) {
+          delete actionPointers[e.pointerId];
+          syncActionPointers();
+        }
+      }
+      actionPad.addEventListener("pointerup", releaseActionPointer);
+      actionPad.addEventListener("pointercancel", releaseActionPointer);
+      actionPad.addEventListener("lostpointercapture", function (e) {
+        if (e && e.pointerId !== undefined) releaseActionPointer(e);
+        else {
+          actionPointers = {};
+          syncActionPointers();
+        }
+      });
+      actionPad.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+      // Canvas Tap-to-Start / Enter Level / Continue
+      var canvasEl = document.getElementById("canvas");
+      canvasEl.addEventListener("pointerdown", function () {
+        Enjine.Resources.UnlockAudio();
+        if (!isManuallyPaused && window.MarioApp && window.MarioApp.stateContext) {
+          var st = window.MarioApp.stateContext.State;
+          if (!(st instanceof Mario.LevelState)) {
+            Input.TriggerConfirm();
+          }
+        }
+      });
+
+      // Visibility & Page lifecycle
       document.addEventListener("visibilitychange", function () {
-        if (document.hidden) pauseGame(true);
+        if (document.hidden) {
+          pauseGame(false);
+        }
       });
       window.addEventListener("pagehide", function () {
         if (Mario.SaveGame) Mario.SaveGame();
       });
-
-      // Map held touch buttons to the same key codes used by the keyboard.
-      var touchButtons = document.querySelectorAll("#touch-controls [data-key]");
-      touchButtons.forEach(function (button) {
-        var key = Number(button.getAttribute("data-key"));
-        function press(event) {
-          event.preventDefault();
-          Enjine.KeyboardInput.Pressed[key] = true;
-          button.classList.add("pressed");
-          if (button.setPointerCapture && event.pointerId !== undefined) {
-            button.setPointerCapture(event.pointerId);
-          }
-        }
-        function release(event) {
-          if (event) event.preventDefault();
-          Enjine.KeyboardInput.Pressed[key] = false;
-          button.classList.remove("pressed");
-        }
-        // iOS Safari can still trigger double-tap page zoom on rapid button taps,
-        // even when pointer events are used. Cancel the native touch gesture here.
-        button.addEventListener("touchstart", function (event) {
-          event.preventDefault();
-        }, { passive: false });
-        button.addEventListener("pointerdown", press);
-        button.addEventListener("pointerup", release);
-        button.addEventListener("pointercancel", release);
-        button.addEventListener("lostpointercapture", release);
-        button.addEventListener("contextmenu", function (event) { event.preventDefault(); });
+      window.addEventListener("blur", function () {
+        clearTouchVisuals();
       });
-      // Fullscreen works in browsers that expose the Fullscreen API.
+
+      // Fullscreen toggle (clean English labels & fallback notice)
       var fullscreenButton = document.getElementById("fullscreen-toggle");
-      var fullscreenHelp = document.getElementById("fullscreen-help");
+      var fullscreenLabel = document.getElementById("fullscreen-label");
       function updateFullscreenLabel() {
-        fullscreenButton.textContent = document.fullscreenElement ? "⛶ Vollbild beenden" : "⛶ Vollbild";
+        var active = !!document.fullscreenElement;
+        fullscreenLabel.textContent = active ? "EXIT" : "FULL";
+        fullscreenButton.classList.toggle("is-active", active);
       }
       fullscreenButton.addEventListener("click", function () {
         if (document.fullscreenElement) {
@@ -354,24 +1548,14 @@
               screen.orientation.lock("landscape").catch(function () {});
             }
           }).catch(function () {
-            fullscreenHelp.textContent = "Vollbild wird von diesem Browser nicht unterstützt. Auf iPad: Teilen → Zum Home-Bildschirm.";
-            fullscreenHelp.style.display = "block";
+            showStatus("FULLSCREEN BLOCKED BY BROWSER", false);
           });
         } else {
-          fullscreenHelp.textContent = "Safari erlaubt Vollbild nicht direkt im Browser. Auf iPad: Teilen → Zum Home-Bildschirm, danach startet das Spiel ohne Browserleisten.";
-          fullscreenHelp.style.display = "block";
+          showStatus("ADD TO HOME SCREEN FOR FULLSCREEN", false);
         }
       });
       document.addEventListener("fullscreenchange", updateFullscreenLabel);
-      // Hide the iOS hint again after a short tap anywhere outside it.
-      fullscreenHelp.addEventListener("click", function () { fullscreenHelp.style.display = "none"; });
-
-      window.addEventListener("blur", function () {
-        touchButtons.forEach(function (button) {
-          Enjine.KeyboardInput.Pressed[Number(button.getAttribute("data-key"))] = false;
-          button.classList.remove("pressed");
-        });
-      });
+      updateFullscreenLabel();
     });
   </script>
 </body>

@@ -9,6 +9,8 @@ Mario.TitleState = function() {
     this.logoY = null;
     this.bounce = null;
     this.font = null;
+    this.startGuard = 0;
+    this.canStart = false;
 };
 
 Mario.TitleState.prototype = new Enjine.GameState();
@@ -31,9 +33,11 @@ Mario.TitleState.prototype.Enter = function() {
     this.logo.X = 0, this.logo.Y = 0;
 
     this.font = Mario.SpriteCuts.CreateRedFont();
-    this.font.Strings[0] = { String: "Press A to Start", X: 96, Y: 120 };
+    this.font.Strings[0] = { String: "PRESS START OR TAP", X: 80, Y: 120 };
 
     this.logoY = 20;
+    this.startGuard = 0.2;
+    this.canStart = false;
 
     this.drawManager.Add(bgLayer0);
     this.drawManager.Add(bgLayer1);
@@ -62,6 +66,9 @@ Mario.TitleState.prototype.Exit = function() {
 Mario.TitleState.prototype.Update = function(delta) {
     this.bounce += delta * 2;
     this.logoY = 20 + Math.sin(this.bounce) * 10;
+    if (this.startGuard > 0) {
+        this.startGuard -= delta;
+    }
 
     // Keep the title background stationary so it cannot scroll past its generated edges.
 
@@ -78,7 +85,14 @@ Mario.TitleState.prototype.Draw = function(context) {
 };
 
 Mario.TitleState.prototype.CheckForChange = function(context) {
-    if (Enjine.KeyboardInput.IsKeyDown(Enjine.Keys.A)) {
-        context.ChangeState(Mario.GlobalMapState);
+    var pressed = Enjine.KeyboardInput.IsActionDown(Enjine.Actions.Confirm) ||
+        Enjine.KeyboardInput.IsActionDown(Enjine.Actions.Jump) ||
+        Enjine.KeyboardInput.IsActionDown(Enjine.Actions.Action);
+    if (this.startGuard <= 0) {
+        if (!pressed) {
+            this.canStart = true;
+        } else if (this.canStart) {
+            context.ChangeState(Mario.GlobalMapState);
+        }
     }
 };

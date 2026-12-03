@@ -67,14 +67,57 @@ Enjine.Resources = {
         return this;
     },
     
+    Muted: false,
+    AudioUnlocked: false,
+
+    LoadMuteSetting: function() {
+        try {
+            this.Muted = localStorage.getItem("infiniteMarioMutedV1") === "1";
+        } catch (err) {
+            this.Muted = false;
+        }
+    },
+
+    SetMuted: function(muted) {
+        this.Muted = !!muted;
+        try {
+            localStorage.setItem("infiniteMarioMutedV1", this.Muted ? "1" : "0");
+        } catch (err) {}
+        if (this.Muted) {
+            var self = this;
+            Object.keys(this.Sounds).forEach(function(name) {
+                self.PauseSound(name);
+            });
+        }
+        return this.Muted;
+    },
+
+    UnlockAudio: function() {
+        if (this.AudioUnlocked) return;
+        this.AudioUnlocked = true;
+    },
+
     PlaySound: function(name, loop) {
+        if (this.Muted || !this.Sounds[name] || this.Sounds[name].length === 0) {
+            return 0;
+        }
     	if (this.Sounds[name].index >= this.Sounds[name].length) {
     		this.Sounds[name].index = 0;	
     	}
+        var channel = this.Sounds[name][this.Sounds[name].index];
     	if (loop) {
-    		this.Sounds[name][this.Sounds[name].index].addEventListener("ended", this.LoopCallback, false);
+    		channel.addEventListener("ended", this.LoopCallback, false);
     	}
-    	this.Sounds[name][this.Sounds[name].index++].play();
+        try {
+            channel.currentTime = 0;
+        } catch (err) {}
+        try {
+            var playPromise = channel.play();
+            if (playPromise && typeof playPromise.catch === "function") {
+                playPromise.catch(function() {});
+            }
+        } catch (err) {}
+    	this.Sounds[name].index++;
     	return this.Sounds[name].index;
     },
     
@@ -102,7 +145,7 @@ Enjine.Resources = {
     
     ResetSound: function(name) {
     	for (var i = 0; i < this.Sounds[name].length; i++) {
-    		this.Sounds[name].currentTime = 0;
+    		this.Sounds[name][i].currentTime = 0;
     		this.StopLoop(name, i);
     	}
     	return this;
@@ -114,6 +157,7 @@ Enjine.Resources = {
     
     LoopCallback: function() {
     	this.currentTime = -1;
-    	this.play();
+    	var p = this.play();
+        if (p && typeof p.catch === "function") p.catch(function() {});
     }
 };

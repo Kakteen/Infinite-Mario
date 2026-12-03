@@ -11,6 +11,7 @@ Enjine.Application = function() {
 
 Enjine.Application.prototype = {
     Update: function(delta) {
+        Enjine.KeyboardInput.Update();
         
         this.stateContext.Update(delta);
         

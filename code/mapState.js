@@ -489,7 +489,11 @@ Mario.MapState.prototype.Update = function(delta) {
         this.XMarioA = 0;
         this.YMarioA = 0;
 
-        if (this.CanEnterLevel && Enjine.KeyboardInput.IsKeyDown(Enjine.Keys.A)) {
+        var enterPressed = Enjine.KeyboardInput.IsActionDown(Enjine.Actions.Action) ||
+            Enjine.KeyboardInput.IsActionDown(Enjine.Actions.Jump) ||
+            Enjine.KeyboardInput.IsActionDown(Enjine.Actions.Confirm);
+
+        if (this.CanEnterLevel && enterPressed) {
             if (this.Level[x][y] === Mario.MapTile.Level && this.Data[x][y] !== -11) {
                 if (this.Level[x][y] === Mario.MapTile.Level && this.Data[x][y] !== 0 && this.Data[x][y] > -10) {
                     difficulty = this.WorldNumber + 1;
@@ -524,18 +528,18 @@ Mario.MapState.prototype.Update = function(delta) {
             }
         }
 
-        this.CanEnterLevel = !Enjine.KeyboardInput.IsKeyDown(Enjine.Keys.A);
+        this.CanEnterLevel = !enterPressed;
 
-        if (Enjine.KeyboardInput.IsKeyDown(Enjine.Keys.Left)) {
+        if (Enjine.KeyboardInput.IsActionDown(Enjine.Actions.Left)) {
             this.TryWalking(-1, 0);
         }
-        if (Enjine.KeyboardInput.IsKeyDown(Enjine.Keys.Right)) {
+        if (Enjine.KeyboardInput.IsActionDown(Enjine.Actions.Right)) {
             this.TryWalking(1, 0);
         }
-        if (Enjine.KeyboardInput.IsKeyDown(Enjine.Keys.Up)) {
+        if (Enjine.KeyboardInput.IsActionDown(Enjine.Actions.Up)) {
             this.TryWalking(0, -1);
         }
-        if (Enjine.KeyboardInput.IsKeyDown(Enjine.Keys.Down)) {
+        if (Enjine.KeyboardInput.IsActionDown(Enjine.Actions.Down)) {
             this.TryWalking(0, 1);
         }
     }

@@ -21,6 +21,9 @@ Mario.Character = function() {
     this.Ducking = false;
     this.Sliding = false;
     this.JumpTime = 0;
+    this.JumpBufferTime = 0;
+    this.CoyoteTime = 0;
+    this.JumpKeyWasDown = false;
     this.XJumpSpeed = 0;
     this.YJumpSpeed = 0;
     this.CanShoot = false;
@@ -63,6 +66,9 @@ Mario.Character.prototype.Initialize = function(world) {
     this.Ducking = false;
     this.Sliding = false;
     this.JumpTime = 0;
+    this.JumpBufferTime = 0;
+    this.CoyoteTime = 0;
+    this.JumpKeyWasDown = false;
     this.XJumpSpeed = 0;
     this.YJumpSpeed = 0;
     this.CanShoot = false;
@@ -170,13 +176,35 @@ Mario.Character.prototype.Move = function() {
         this.InvulnerableTime--;
     }
     
-    this.Visible = (((this.InvulerableTime / 2) | 0) & 1) === 0;
+    this.Visible = (((this.InvulnerableTime / 2) | 0) & 1) === 0;
     
     this.WasOnGround = this.OnGround;
-    var sideWaysSpeed = Enjine.KeyboardInput.IsKeyDown(Enjine.Keys.A) ? 1.2 : 0.6;
+    var runHeld = Enjine.KeyboardInput.IsActionDown(Enjine.Actions.Action);
+    var downHeld = Enjine.KeyboardInput.IsActionDown(Enjine.Actions.Down);
+    var leftHeld = Enjine.KeyboardInput.IsActionDown(Enjine.Actions.Left);
+    var rightHeld = Enjine.KeyboardInput.IsActionDown(Enjine.Actions.Right);
+    var jumpHeld = Enjine.KeyboardInput.IsActionDown(Enjine.Actions.Jump) ||
+        (Enjine.KeyboardInput.UpToJump && Enjine.KeyboardInput.IsActionDown(Enjine.Actions.Up));
+
+    var jumpJustPressed = jumpHeld && !this.JumpKeyWasDown;
+    this.JumpKeyWasDown = jumpHeld;
+
+    if (jumpJustPressed) {
+        this.JumpBufferTime = 5;
+    } else if (this.JumpBufferTime > 0) {
+        this.JumpBufferTime--;
+    }
+
+    if (this.OnGround) {
+        this.CoyoteTime = 3;
+    } else if (this.CoyoteTime > 0) {
+        this.CoyoteTime--;
+    }
+
+    var sideWaysSpeed = runHeld ? 1.2 : 0.6;
     
     if (this.OnGround) {
-        if (Enjine.KeyboardInput.IsKeyDown(Enjine.Keys.Down) && this.Large) {
+        if (downHeld && this.Large) {
             this.Ducking = true;
         } else {
             this.Ducking = false;
@@ -190,19 +218,21 @@ Mario.Character.prototype.Move = function() {
         this.Facing = -1;
     }
     
-    if (Enjine.KeyboardInput.IsKeyDown(Enjine.Keys.S) || (this.JumpTime < 0 && !this.OnGround && !this.Sliding)) {
+    if (jumpHeld || (this.JumpTime < 0 && !this.OnGround && !this.Sliding) || (this.OnGround && this.JumpBufferTime > 0)) {
         if (this.JumpTime < 0) {
             this.Xa = this.XJumpSpeed;
             this.Ya = -this.JumpTime * this.YJumpSpeed;
             this.JumpTime++;
-        } else if (this.OnGround && this.MayJump) {
+        } else if ((this.OnGround || this.CoyoteTime > 0) && (this.MayJump || this.JumpBufferTime > 0)) {
             Enjine.Resources.PlaySound("jump");
             this.XJumpSpeed = 0;
             this.YJumpSpeed = -1.9;
-            this.JumpTime = 7;
+            this.JumpTime = jumpHeld ? 7 : 4;
             this.Ya = this.JumpTime * this.YJumpSpeed;
             this.OnGround = false;
             this.Sliding = false;
+            this.JumpBufferTime = 0;
+            this.CoyoteTime = 0;
         } else if (this.Sliding && this.MayJump) {
             Enjine.Resources.PlaySound("jump");
             this.XJumpSpeed = -this.Facing * 6;
@@ -213,6 +243,8 @@ Mario.Character.prototype.Move = function() {
             this.OnGround = false;
             this.Sliding = false;
             this.Facing = -this.Facing;
+            this.JumpBufferTime = 0;
+            this.CoyoteTime = 0;
         } else if (this.JumpTime > 0) {
             this.Xa += this.XJumpSpeed;
             this.Ya = this.JumpTime * this.YJumpSpeed;
@@ -222,7 +254,7 @@ Mario.Character.prototype.Move = function() {
         this.JumpTime = 0;
     }
     
-    if (Enjine.KeyboardInput.IsKeyDown(Enjine.Keys.Left) && !this.Ducking) {
+    if (leftHeld && !rightHeld && !this.Ducking) {
         if (this.Facing === 1) {
             this.Sliding = false;
         }
@@ -232,7 +264,7 @@ Mario.Character.prototype.Move = function() {
         }
     }
     
-    if (Enjine.KeyboardInput.IsKeyDown(Enjine.Keys.Right) && !this.Ducking) {
+    if (rightHeld && !leftHeld && !this.Ducking) {
         if (this.Facing === -1) {
             this.Sliding = false;
         }
@@ -242,17 +274,17 @@ Mario.Character.prototype.Move = function() {
         }
     }
     
-    if ((!Enjine.KeyboardInput.IsKeyDown(Enjine.Keys.Left) && !Enjine.KeyboardInput.IsKeyDown(Enjine.Keys.Right)) || this.Ducking || this.Ya < 0 || this.OnGround) {
+    if (((!leftHeld && !rightHeld) || (leftHeld && rightHeld)) || this.Ducking || this.Ya < 0 || this.OnGround) {
         this.Sliding = false;  
     }
     
-    if (Enjine.KeyboardInput.IsKeyDown(Enjine.Keys.A) && this.CanShoot && this.Fire && this.World.FireballsOnScreen < 2) {
+    if (runHeld && this.CanShoot && this.Fire && this.World.FireballsOnScreen < 2) {
         Enjine.Resources.PlaySound("fireball");
         this.World.AddSprite(new Mario.Fireball(this.World, this.X + this.Facing * 6, this.Y - 20, this.Facing));
     }
     
-    this.CanShoot = !Enjine.KeyboardInput.IsKeyDown(Enjine.Keys.A);
-    this.MayJump = (this.OnGround || this.Sliding) && !Enjine.KeyboardInput.IsKeyDown(Enjine.Keys.S);
+    this.CanShoot = !runHeld;
+    this.MayJump = (this.OnGround || this.Sliding) && !jumpHeld;
     this.XFlip = (this.Facing === -1);
     this.RunTime += Math.abs(this.Xa) + 5;
     
@@ -304,7 +336,7 @@ Mario.Character.prototype.Move = function() {
     if (this.Carried !== null) {
         this.Carried.X *= this.X + this.Facing * 8;
         this.Carried.Y *= this.Y - 2;
-        if (!Enjine.KeyboardInput.IsKeyDown(Enjine.Keys.A)) {
+        if (!Enjine.KeyboardInput.IsActionDown(Enjine.Actions.Action)) {
             this.Carried.Release(this);
             this.Carried = null;
         }
@@ -544,7 +576,7 @@ Mario.Character.prototype.Stomp = function(object) {
         this.Sliding = false;
         this.InvulnerableTime = 1;
     } else if (object instanceof Mario.Shell) {
-        if (Enjine.KeyboardInput.IsKeyDown(Enjine.Keys.A) && object.Facing === 0) {
+        if (Enjine.KeyboardInput.IsActionDown(Enjine.Actions.Action) && object.Facing === 0) {
             this.Carried = object;
             object.Carried = true;
         } else {
@@ -637,7 +669,7 @@ Mario.Character.prototype.Kick = function(shell) {
         return;
     }
     
-    if (Enjine.KeyboardInput.IsKeyDown(Enjine.Keys.A)) {
+    if (Enjine.KeyboardInput.IsActionDown(Enjine.Actions.Action)) {
         this.Carried = shell;
         shell.Carried = true;
     } else {
