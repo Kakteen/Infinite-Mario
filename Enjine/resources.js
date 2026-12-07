@@ -1,79 +1,154 @@
 /**
 	Represents a simple static sprite.
 	Code by Rob Kleffner, 2011
+
+	Sound effects are played through the Web Audio API (pre-decoded AudioBuffers)
+	instead of HTMLAudioElement. Seeking + re-playing <audio> elements (currentTime = 0;
+	play()) blocks the main thread for a noticeable moment, which showed up as a
+	lag spike every time Mario jumped. Buffer sources start instantly and never seek.
+	If Web Audio is unavailable (or a file can't be decoded, e.g. on file://), the
+	old HTMLAudioElement path is used as a fallback.
 */
+
+Enjine.AudioChannel = function() {
+    this.Source = null;
+    this.Audio = null;
+};
+
+Object.defineProperty(Enjine.AudioChannel.prototype, "paused", {
+    get: function() {
+        return this.Source === null && (this.Audio === null || this.Audio.paused);
+    }
+});
+
+Enjine.AudioChannel.prototype.pause = function() {
+    Enjine.Resources.StopChannel(this);
+};
 
 Enjine.Resources = {
     Images: {},
     Sounds: {},
+    Context: null,
 
     Destroy: function() {
         delete this.Images;
         delete this.Sounds;
         return this;
     },
-    
+
     //***********************/
     //Images
     AddImage: function(name, src) {
         var tempImage = new Image();
-		this.Images[name] = tempImage;
+        this.Images[name] = tempImage;
         tempImage.src = src;
         return this;
-	},
-	
-	AddImages: function(array) {
-		for (var i = 0; i < array.length; i++) {
+    },
+
+    AddImages: function(array) {
+        for (var i = 0; i < array.length; i++) {
             var tempImage = new Image();
             this.Images[array[i].name] = tempImage;
             tempImage.src = array[i].src;
         }
         return this;
-	},
-	
-	ClearImages: function() {
-		delete this.Images;
+    },
+
+    ClearImages: function() {
+        delete this.Images;
         this.Images = new Object();
         return this;
-	},
-	
-	RemoveImage: function(name) {
-		delete this.Images[name];
-		return this;
-	},
-    
+    },
+
+    RemoveImage: function(name) {
+        delete this.Images[name];
+        return this;
+    },
+
     //***********************/
     //Sounds
-    AddSound: function(name, src, maxChannels) {
-        this.Sounds[name] = [];
-        this.Sounds[name].index = 0;
-        if (!maxChannels) {
-        	maxChannels = 3;
+    GetAudioContext: function() {
+        if (this.Context) {
+            return this.Context;
         }
-        for (var i = 0; i < maxChannels; i++) {
-            var sound = new Audio();
-            // Preload effects during the loading screen, avoiding first-use stalls.
-            sound.preload = "auto";
-            sound.src = src;
-            this.Sounds[name][i] = sound;
+        var Ctor = window.AudioContext || window.webkitAudioContext;
+        if (!Ctor) {
+            return null;
+        }
+        try {
+            this.Context = new Ctor({ latencyHint: "interactive" });
+        } catch (err) {
             try {
-                sound.load();
-            } catch (err) {}
+                this.Context = new Ctor();
+            } catch (err2) {
+                this.Context = null;
+            }
+        }
+        return this.Context;
+    },
+
+    AddSound: function(name, src, maxChannels) {
+        var self = this, sound = [], i = 0, ctx = null;
+        if (!maxChannels) {
+            maxChannels = 3;
+        }
+        sound.index = 0;
+        sound.Src = src;
+        sound.Buffer = null;
+        sound.UseFallback = false;
+        for (i = 0; i < maxChannels; i++) {
+            sound[i] = new Enjine.AudioChannel();
+        }
+        this.Sounds[name] = sound;
+
+        ctx = this.GetAudioContext();
+        if (ctx && window.fetch) {
+            // Decode once, up front, during the loading screen.
+            fetch(src).then(function(response) {
+                if (!response.ok) {
+                    throw new Error("HTTP " + response.status);
+                }
+                return response.arrayBuffer();
+            }).then(function(data) {
+                return new Promise(function(resolve, reject) {
+                    ctx.decodeAudioData(data, resolve, reject);
+                });
+            }).then(function(buffer) {
+                sound.Buffer = buffer;
+            }).catch(function() {
+                self.InitFallbackSound(sound);
+            });
+        } else {
+            this.InitFallbackSound(sound);
         }
         return this;
     },
-    
+
+    InitFallbackSound: function(sound) {
+        var i = 0, audio = null;
+        sound.UseFallback = true;
+        for (i = 0; i < sound.length; i++) {
+            audio = new Audio();
+            audio.preload = "auto";
+            audio.src = sound.Src;
+            sound[i].Audio = audio;
+            try {
+                audio.load();
+            } catch (err) {}
+        }
+    },
+
     ClearSounds: function() {
         delete this.Sounds;
         this.Sounds = {};
         return this;
     },
-    
+
     RemoveSound: function(name) {
         delete this.Sounds[name];
         return this;
     },
-    
+
     Muted: false,
     AudioUnlocked: false,
 
@@ -100,71 +175,150 @@ Enjine.Resources = {
     },
 
     UnlockAudio: function() {
-        if (this.AudioUnlocked) return;
+        var ctx = this.GetAudioContext(), p = null;
+        if (ctx && ctx.state !== "running") {
+            try {
+                p = ctx.resume();
+                if (p && typeof p.catch === "function") {
+                    p.catch(function() {});
+                }
+            } catch (err) {}
+        }
         this.AudioUnlocked = true;
     },
 
+    StopChannel: function(channel) {
+        if (channel.Source) {
+            channel.Source.onended = null;
+            try {
+                channel.Source.stop(0);
+            } catch (err) {}
+            try {
+                channel.Source.disconnect();
+            } catch (err) {}
+            channel.Source = null;
+        }
+        if (channel.Audio && !channel.Audio.paused) {
+            channel.Audio.pause();
+        }
+    },
+
     PlaySound: function(name, loop) {
-        if (this.Muted || !this.Sounds[name] || this.Sounds[name].length === 0) {
+        var sound = this.Sounds[name], channel = null, ctx = this.Context, source = null, audio = null;
+        if (this.Muted || !sound || sound.length === 0) {
             return 0;
         }
-    	if (this.Sounds[name].index >= this.Sounds[name].length) {
-    		this.Sounds[name].index = 0;	
-    	}
-        var channel = this.Sounds[name][this.Sounds[name].index];
-    	if (loop) {
-    		channel.addEventListener("ended", this.LoopCallback, false);
-    	}
-        try {
-            channel.currentTime = 0;
-        } catch (err) {}
-        try {
-            var playPromise = channel.play();
-            if (playPromise && typeof playPromise.catch === "function") {
-                playPromise.catch(function() {});
+        if (sound.index >= sound.length) {
+            sound.index = 0;
+        }
+        channel = sound[sound.index];
+
+        if (sound.Buffer && ctx) {
+            // Restart this channel without seeking an HTMLAudioElement.
+            this.StopChannel(channel);
+            if (ctx.state !== "running") {
+                try { ctx.resume(); } catch (err) {}
             }
-        } catch (err) {}
-    	this.Sounds[name].index++;
-    	return this.Sounds[name].index;
+            try {
+                source = ctx.createBufferSource();
+                source.buffer = sound.Buffer;
+                source.loop = !!loop;
+                source.connect(ctx.destination);
+                source.onended = function() {
+                    if (channel.Source === source) {
+                        channel.Source = null;
+                    }
+                };
+                source.start(0);
+                channel.Source = source;
+            } catch (err) {
+                channel.Source = null;
+            }
+        } else if (sound.UseFallback && channel.Audio) {
+            audio = channel.Audio;
+            if (loop) {
+                audio.addEventListener("ended", this.LoopCallback, false);
+            }
+            try {
+                audio.currentTime = 0;
+            } catch (err) {}
+            try {
+                var playPromise = audio.play();
+                if (playPromise && typeof playPromise.catch === "function") {
+                    playPromise.catch(function() {});
+                }
+            } catch (err) {}
+        }
+        // If the buffer is still loading/decoding, skip this playback rather than stall.
+
+        sound.index++;
+        return sound.index;
     },
-    
+
     PauseChannel: function(name, index) {
-    	if (!this.Sounds[name][index].paused) {
-    		this.Sounds[name][index].pause();
-    	}
-    	return this;
+        this.StopChannel(this.Sounds[name][index]);
+        return this;
     },
-    
+
     PauseSound: function(name) {
-    	for (var i = 0; i < this.Sounds[name].length; i++) {
-    		if (!this.Sounds[name][i].paused) {
-    			this.Sounds[name][i].pause();
-    		}
-    	}
-    	return this;
+        for (var i = 0; i < this.Sounds[name].length; i++) {
+            this.StopChannel(this.Sounds[name][i]);
+        }
+        return this;
     },
-    
+
     ResetChannel: function(name, index) {
-    	this.Sounds[name][index].currentTime = 0;
-    	this.StopLoop(name, index);
-    	return this;
+        var channel = this.Sounds[name][index];
+        this.StopChannel(channel);
+        if (channel.Audio) {
+            try {
+                channel.Audio.currentTime = 0;
+            } catch (err) {}
+        }
+        this.StopLoop(name, index);
+        return this;
     },
-    
+
     ResetSound: function(name) {
-    	for (var i = 0; i < this.Sounds[name].length; i++) {
-    		this.Sounds[name][i].currentTime = 0;
-    		this.StopLoop(name, i);
-    	}
-    	return this;
+        for (var i = 0; i < this.Sounds[name].length; i++) {
+            this.ResetChannel(name, i);
+        }
+        return this;
     },
-    
+
     StopLoop: function(name, index) {
-    	this.Sounds[name][index].removeEventListener("ended", this.LoopCallback, false);	
+        var channel = this.Sounds[name][index];
+        if (channel.Source) {
+            channel.Source.loop = false;
+        }
+        if (channel.Audio) {
+            channel.Audio.removeEventListener("ended", this.LoopCallback, false);
+        }
     },
-    
+
     LoopCallback: function() {
-    	this.currentTime = -1;
-    	var p = this.play();
+        this.currentTime = -1;
+        var p = this.play();
         if (p && typeof p.catch === "function") p.catch(function() {});
     }
 };
+
+// Resume the AudioContext on the first user interaction to satisfy autoplay policies.
+(function() {
+    if (typeof document === "undefined") {
+        return;
+    }
+    var events = ["pointerdown", "touchend", "mousedown", "keydown", "click"];
+    function unlock() {
+        Enjine.Resources.UnlockAudio();
+        var ctx = Enjine.Resources.Context;
+        if (ctx && ctx.state === "running") {
+            events.forEach(function(ev) {
+                document.removeEventListener(ev, unlock, true);
+            });
+        }
+    }
+    events.forEach(function(ev) {
+        document.addEventListener(ev, unlock, true);
+    });
+})();
