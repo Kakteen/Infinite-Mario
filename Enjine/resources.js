@@ -51,7 +51,14 @@ Enjine.Resources = {
         	maxChannels = 3;
         }
         for (var i = 0; i < maxChannels; i++) {
-        	this.Sounds[name][i] = new Audio(src);	
+            var sound = new Audio();
+            // Preload effects during the loading screen, avoiding first-use stalls.
+            sound.preload = "auto";
+            sound.src = src;
+            this.Sounds[name][i] = sound;
+            try {
+                sound.load();
+            } catch (err) {}
         }
         return this;
     },
