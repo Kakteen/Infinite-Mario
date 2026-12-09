@@ -663,6 +663,22 @@
       box-shadow: 0 1px 0 #000;
     }
 
+    /* Back to Lobby Button (fixed position on map screen) */
+    #back-to-lobby-btn {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      z-index: 20;
+      padding: 8px 12px;
+      font-size: 8px;
+      display: none;
+    }
+
+    #back-to-lobby-btn:hover {
+      background: var(--btn-gold);
+      color: #241400;
+    }
+
     .bind-grid {
       display: grid;
       grid-template-columns: 1fr;
@@ -872,6 +888,11 @@
       <button class="modal-btn active" id="resume-overlay-btn" type="button">RESUME GAME</button>
     </div>
   </div>
+
+  <!-- Back to Lobby Button (shown on level selector / map screen) -->
+  <button id="back-to-lobby-btn" class="modal-btn" type="button" aria-label="Return to lobby" style="display: none;">
+    BACK TO LOBBY
+  </button>
 
   <div id="save-status" role="status"></div>
 
@@ -1556,6 +1577,39 @@
       });
       document.addEventListener("fullscreenchange", updateFullscreenLabel);
       updateFullscreenLabel();
+
+      // Back to Lobby button visibility (show on MapState / level selector)
+      var backToLobbyBtn = document.getElementById("back-to-lobby-btn");
+      function updateBackToLobbyVisibility() {
+        if (window.MarioApp && window.MarioApp.stateContext) {
+          var st = window.MarioApp.stateContext.State;
+          // MapState has unique properties: WorldNumber, Level (2D array), XMario, YMario
+          var isMapState = st && typeof st.WorldNumber === "number" && Array.isArray(st.Level);
+          // Debug logging
+          if (typeof isMapState !== "undefined") {
+            console.log("State:", st && st.constructor ? st.constructor.name : "none", "isMapState:", isMapState);
+          }
+          backToLobbyBtn.style.display = isMapState ? "inline-flex" : "none";
+        } else {
+          backToLobbyBtn.style.display = "none";
+        }
+      }
+      // Check periodically
+      setInterval(updateBackToLobbyVisibility, 200);
+      // Also check on state changes (when entering/leaving levels)
+      var originalChangeState = window.MarioApp && window.MarioApp.stateContext ? window.MarioApp.stateContext.ChangeState : null;
+      if (originalChangeState) {
+        window.MarioApp.stateContext.ChangeState = function(newState) {
+          originalChangeState.call(this, newState);
+          updateBackToLobbyVisibility();
+        };
+      }
+      // Initial check
+      updateBackToLobbyVisibility();
+
+      backToLobbyBtn.addEventListener("click", function() {
+        window.location.href = "https://kakteen.github.io/Kakteen-Lobby/";
+      });
     });
   </script>
 </body>
